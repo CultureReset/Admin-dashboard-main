@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Field } from './Field.jsx';
 import { Button, ErrorState } from './primitives.jsx';
 import './SchemaForm.css';
+import { normalizeOptionalValue } from './formValues.js';
 
 /** Normalize `fields` or `groups` into a single grouped shape. */
 function toGroups(schema) {
@@ -41,7 +42,6 @@ function allFields(groups) {
 }
 
 /** Build the initial values object from defaults + the row being edited. */
-const DATE_TYPES = new Set(['date', 'time', 'datetime']);
 
 function buildInitial(fields, initialValues) {
   const out = {};
@@ -162,7 +162,7 @@ export function SchemaForm({
       // An empty date/time is "no value", not the string '' — Postgres rejects
       // '' for date, time and timestamp columns, and several admin routes
       // insert the body as-is.
-      if (DATE_TYPES.has(field.type) && value === '') value = null;
+      value = normalizeOptionalValue(field.type, value);
       // datetime-local is wall-clock time with no zone; send an absolute
       // instant so the API does not read it as UTC.
       if (field.type === 'datetime' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {

@@ -1,6 +1,10 @@
 {
   "generatedFrom": "src/modules/registry.js + each section's import graph",
   "sections": {
+    "ng-store": [],
+    "ng-core-menu": [],
+    "ng-businesses": [],
+    "ng-users": [],
     "overview": [
       "ads.list",
       "claims.list",
@@ -164,11 +168,13 @@
       "specials.update"
     ],
     "gcr-business-profile": [
+      "admin.impersonate",
       "analytics.entity",
       "businessProfile.createRow",
       "businessProfile.get",
       "businessProfile.ingest",
       "businessProfile.row",
+      "businesses.modules",
       "entities.list",
       "impersonation.mint"
     ],
@@ -197,11 +203,13 @@
       "analytics.behaviourHealth"
     ],
     "gcr-business-profile-slug": [
+      "admin.impersonate",
       "analytics.entity",
       "businessProfile.createRow",
       "businessProfile.get",
       "businessProfile.ingest",
       "businessProfile.row",
+      "businesses.modules",
       "entities.list",
       "impersonation.mint"
     ],
@@ -491,9 +499,12 @@
     "gcr-customers": [
       "customers.list"
     ],
+    "message-consent": [
+      "messageConsent.list"
+    ],
     "gcr-messaging": [
       "entities.list",
-      "unverified.messaging"
+      "messaging.conversations"
     ],
     "gcr-social": [
       "entities.list",
@@ -514,6 +525,7 @@
       "tripswipe.settingsForSlug"
     ],
     "tripswipe-tourists": [
+      "guests.summary",
       "tourists.detail",
       "tourists.list",
       "tourists.preferences",
@@ -541,6 +553,11 @@
       "setupQuestions.create",
       "setupQuestions.list",
       "setupQuestions.update"
+    ],
+    "tripswipe-optin-forms": [
+      "optinCampaigns.create",
+      "optinCampaigns.list",
+      "optinCampaigns.update"
     ],
     "tripswipe-sponsored": [
       "tripswipe.sponsored",
@@ -583,6 +600,55 @@
       "photos.community",
       "photos.communityItem"
     ],
+    "automations": [
+      "automations.create",
+      "automations.list"
+    ],
+    "automation-builder": [
+      "automations.create",
+      "automations.deploy",
+      "automations.deployPreview",
+      "automations.deployments",
+      "automations.install",
+      "automations.installs",
+      "automations.item",
+      "automations.list",
+      "automations.meta",
+      "automations.publish",
+      "automations.run",
+      "automations.test",
+      "entities.list"
+    ],
+    "automation-rollouts": [
+      "automations.deployments"
+    ],
+    "automation-runs": [
+      "automations.runs"
+    ],
+    "store": [
+      "store.business",
+      "store.businessPlan",
+      "store.items",
+      "store.meta",
+      "store.plan",
+      "store.plans"
+    ],
+    "store-item": [
+      "automations.deployments",
+      "store.business",
+      "store.businessPlan",
+      "store.deploy",
+      "store.deployPreview",
+      "store.grant",
+      "store.grants",
+      "store.installs",
+      "store.item",
+      "store.items",
+      "store.meta",
+      "store.plan",
+      "store.plans",
+      "store.versions"
+    ],
     "app-store": [
       "connections.catalog",
       "connections.catalogItem",
@@ -600,14 +666,19 @@
       "entities.list"
     ],
     "app-manager": [
-      "apps.create",
-      "apps.list",
-      "apps.update"
+      "businesses.modules",
+      "entityModules.summary"
     ],
     "biz-apps": [
-      "apps.list",
-      "apps.siteApps",
-      "businesses.list"
+      "admin.impersonate",
+      "businesses.modules",
+      "entities.list",
+      "entityModules.summary"
+    ],
+    "ghost-boxes": [
+      "ghost.nodes",
+      "ghost.requests",
+      "ghost.summary"
     ],
     "businesses": [
       "businesses.invite",
@@ -644,6 +715,7 @@
       "claims.list",
       "customers.list",
       "entities.list",
+      "guests.summary",
       "tourists.list"
     ],
     "users": [

@@ -24,6 +24,7 @@
 import { lazy } from 'react';
 
 export const NAV_GROUPS = [
+  { key: 'nextgent', label: 'NEXT GENT' },
   { key: 'home', label: '' },
   { key: 'menu', label: '🍽️ Menu & QR' },
   { key: 'directory', label: '🗺️ GCR Directory' },
@@ -32,6 +33,7 @@ export const NAV_GROUPS = [
   { key: 'ai', label: '🤖 AI Tools' },
   { key: 'engagement', label: '📊 Engagement' },
   { key: 'tripswipe', label: '❤️ Trip Swipe' },
+  { key: 'automation', label: '⚡ Automations' },
   { key: 'appstore', label: '🛍️ App Store' },
   { key: 'platform', label: '⚙️ Platform' },
 ];
@@ -41,6 +43,42 @@ export const NAV_GROUPS = [
  * so nothing that existed there is lost.
  */
 const definitions = [
+  {
+    id: 'ng-store',
+    label: 'Store publishing',
+    icon: '🛍️',
+    group: 'nextgent',
+    path: '/nextgent',
+    description: 'Create store items, release updates, and publish them to every business.',
+    load: () => import('./nextgent/StorePublishing.jsx'),
+  },
+  {
+    id: 'ng-core-menu',
+    label: 'Core menu',
+    icon: '🧭',
+    group: 'nextgent',
+    path: '/nextgent/menu',
+    description: 'The menu entries every business sees before installing anything.',
+    load: () => import('./nextgent/CoreMenu.jsx'),
+  },
+  {
+    id: 'ng-businesses',
+    label: 'Platform businesses',
+    icon: '🏢',
+    group: 'nextgent',
+    path: '/nextgent/businesses',
+    description: 'Every business on the Paperclip server.',
+    load: () => import('./nextgent/Businesses.jsx'),
+  },
+  {
+    id: 'ng-users',
+    label: 'Platform users',
+    icon: '👤',
+    group: 'nextgent',
+    path: '/nextgent/users',
+    description: 'Everyone who can sign in to Paperclip.',
+    load: () => import('./nextgent/Users.jsx'),
+  },
   // ---------------------------------------------------------------- home --
   {
     id: 'overview',
@@ -592,6 +630,15 @@ const definitions = [
     load: () => import('./engagement/Customers.jsx'),
   },
   {
+    id: 'message-consent',
+    label: 'Message Consent',
+    icon: '✅',
+    group: 'engagement',
+    path: '/engagement/message-consent',
+    description: 'Formal SMS consent ledger (message_consent) with masked phones.',
+    load: () => import('./engagement/MessageConsent.jsx'),
+  },
+  {
     id: 'gcr-messaging',
     label: 'SMS / Messaging',
     icon: '📨',
@@ -674,6 +721,15 @@ const definitions = [
     path: '/tripswipe/questions',
     description: 'The onboarding questions shown to new tourists.',
     load: () => import('./tripswipe/SwipeQuestions.jsx'),
+  },
+  {
+    id: 'tripswipe-optin-forms',
+    label: 'Opt-In Forms',
+    icon: '📝',
+    group: 'tripswipe',
+    path: '/tripswipe/optin-forms',
+    description: 'Keyword → magic-link opt-in campaigns via gcr-api-clean (wired; pending API PR #64 merge).',
+    load: () => import('./tripswipe/OptInForms.jsx'),
   },
   {
     id: 'tripswipe-sponsored',
@@ -771,6 +827,46 @@ const definitions = [
     load: () => import('./tripswipe/CommunityPhotos.jsx'),
   },
 
+  // -------------------------------------------------------- automations --
+  // Build a trigger + steps once, publish a version, push it to every
+  // business's dashboard. Backed by /api/admin/automations.
+  {
+    id: 'automations',
+    label: 'Automations',
+    icon: '⚡',
+    group: 'automation',
+    path: '/automations',
+    description:
+      'Every automation and script you have built — its trigger, its version, and how many businesses have it.',
+    load: () => import('./automations/Automations.jsx'),
+  },
+  {
+    id: 'automation-builder',
+    label: 'Automation builder',
+    group: 'automation',
+    path: '/automations/build/:id',
+    hidden: true,
+    load: () => import('./automations/Builder.jsx'),
+  },
+  {
+    id: 'automation-rollouts',
+    label: 'Rollouts',
+    icon: '🚀',
+    group: 'automation',
+    path: '/automations/rollouts',
+    description: 'Every push to every business — which version went where, and how it went.',
+    load: () => import('./automations/Rollouts.jsx'),
+  },
+  {
+    id: 'automation-runs',
+    label: 'Run log',
+    icon: '🧾',
+    group: 'automation',
+    path: '/automations/runs',
+    description: 'Every execution across every business, step by step.',
+    load: () => import('./automations/Runs.jsx'),
+  },
+
   // ---------------------------------------------------------- app store --
   //
   // Two app systems live here, and only one of them is real.
@@ -786,11 +882,30 @@ const definitions = [
   // Ordered so the working pair comes first. The catalogue screen used to sit
   // under Booking Platform, which is where an operator would never look for it.
   {
+    // The one store: everything the operator ships (apps, modules, maps,
+    // parsers, box releases), who may have it, and every push.
+    id: 'store',
+    label: 'Store',
+    icon: '🏪',
+    group: 'appstore',
+    path: '/store',
+    description: 'Add what you sell, publish versions, choose who gets it (plans, grants) and push updates.',
+    load: () => import('./store/Store.jsx'),
+  },
+  {
+    id: 'store-item',
+    label: 'Store item',
+    group: 'appstore',
+    path: '/store/items/:id',
+    hidden: true,
+    load: () => import('./store/StoreItem.jsx'),
+  },
+  {
     // The Composio catalogue. Renders the same AppStoreView the business
     // dashboard uses, with the offer switch instead of the connect buttons.
     // Start here: this is the screen with the Sync button.
     id: 'app-store',
-    label: 'App Store',
+    label: 'Connections catalog',
     icon: '🛍️',
     group: 'appstore',
     path: '/apps/store',
@@ -810,24 +925,33 @@ const definitions = [
   },
   {
     id: 'app-manager',
-    label: 'App Manager (legacy)',
+    label: 'App Manager',
     icon: '🧩',
     group: 'appstore',
     path: '/apps/manager',
-    description: 'The original `apps` table — empty, and superseded by the App Store above. Kept for reference.',
+    description: 'module_catalog — apps businesses can install.',
     load: () => import('./appstore/AppManager.jsx'),
   },
   {
     id: 'biz-apps',
-    label: 'Business Apps (legacy)',
+    label: 'Business Apps',
     icon: '🔌',
     group: 'appstore',
     path: '/apps/business-apps',
-    description: 'Installs from the original `site_apps` table — empty. The live equivalent is Connections above.',
+    description: 'Every directory business with installs from entity_modules.',
     load: () => import('./appstore/BusinessApps.jsx'),
   },
 
   // ----------------------------------------------------------- platform --
+  {
+    id: 'ghost-boxes',
+    label: 'Ghost boxes',
+    icon: '📦',
+    group: 'platform',
+    path: '/platform/ghost',
+    description: 'Every Ghost box in the fleet: which release it runs, whether it is online, what it was asked.',
+    load: () => import('./platform/GhostBoxes.jsx'),
+  },
   {
     id: 'businesses',
     label: 'Businesses',

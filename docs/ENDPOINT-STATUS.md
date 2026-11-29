@@ -94,7 +94,7 @@ Two things were deliberately **not** rebuilt:
 | `/api/admin/gcr/category-cards[/:id]` | Category tiles | **fixed** — route + `category_cards` table added |
 | `/api/admin/gcr/category-page-config/:category` | Category page config | not surfaced; Page Rails covers the need |
 | `/api/admin/gcr/entity-pages/:slug`, `/api/admin/gcr/page-assignments/:slug` | Page placement | **replaced** — the Pages tab writes the real `entity_type` / `also_appears_on` columns |
-| `/api/admin/gcr/messaging/:slug` | Message threads | Messaging — wired, reports the gap |
+| `/api/messaging/conversations/:entity_slug` | Message threads | Messaging — live (`authRequired`) |
 | `/api/admin/gcr/import-csv` | CSV import | **replaced** — Bulk Upload uses the real `import-*` routes |
 | `/api/admin/gcr/business-data/:slug` | Business data blob | not surfaced; the entity read model covers it |
 | `/api/admin/gcr/grok-chat` | AI chat | **replaced** — AI Chat uses `POST /api/admin/gcr/ask` |
@@ -418,3 +418,13 @@ short script at `gcr-api-clean/server.js` and the route files it mounts — the
 mount table is the authority, since several routers exist in the repo but are
 deliberately commented out (`messaging`, `modules`, `google-business`,
 `whatsapp`, and others whose backing tables are not in the live database).
+
+## Opt-in campaigns (dashboard PR #8 / API PR #64)
+
+Wired to gcr-api-clean PR #64 admin CRUD (`/api/admin/optin-campaigns`).
+Pending that PR's merge/deploy (and applying
+`sql/optin/2026-10-29-optin-campaigns.sql`). A 503 from the API means the
+migration is not applied yet; the editor shows that notice.
+
+Shapes: list `{campaigns,total}`; create `201 {campaign}`; get/put
+`{campaign}`; delete `{success,id}`. PUT `fields` replaces the set.

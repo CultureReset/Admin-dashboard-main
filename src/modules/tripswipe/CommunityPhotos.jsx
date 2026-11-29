@@ -82,9 +82,9 @@ export default function CommunityPhotos() {
 
       {error?.isMissingEndpoint && (
         <>
-          <Notice tone="warning" title="This screen's API route is not deployed">
-            <code className="mono">{error.path}</code> is called by the previous dashboard but does
-            not exist in <code>gcr-api-clean</code>. Approving or rejecting will fail until it does.
+          <Notice tone="warning" title="Guest photos unavailable">
+            <code className="mono">{error.path}</code> did not respond. Expected backing table is{' '}
+            <code className="mono">tourist_photos</code> via gcr-api-clean.
           </Notice>
           <div style={{ height: 'var(--space-4)' }} />
         </>

@@ -177,6 +177,15 @@ export const setupQuestionsResource = createResource({
   listKeys: ['questions', 'setup_questions'],
 });
 
+export const optinCampaignsResource = createResource({
+  name: 'Opt-in campaign',
+  listPath: () => ep.optinCampaigns.list(),
+  createPath: () => ep.optinCampaigns.create(),
+  itemPath: (id) => ep.optinCampaigns.update(id),
+  listKeys: ['campaigns'],
+  itemKeys: ['campaign'],
+});
+
 export const smsQrResource = createResource({
   name: 'QR code',
   listPath: () => ep.sms.qrCodes(),
@@ -203,12 +212,15 @@ export const communityPhotosResource = createResource({
 
 /* ------------------------------------------------------------- platform -- */
 
+/**
+ * Legacy apps-table resource. Prefer module_catalog via
+ * endpoints.businesses.modules(id) (see AppManager / BusinessApps / BusinessAppsPanel).
+ * Kept so audits still resolve the old path builders; do not wire new screens here.
+ */
 export const appsResource = createResource({
   name: 'App',
   idField: 'app_id',
   listPath: () => ep.apps.list(),
-  createPath: () => ep.apps.create(),
-  itemPath: (appId) => ep.apps.update(appId),
   listKeys: ['apps'],
   itemKeys: ['app'],
 });

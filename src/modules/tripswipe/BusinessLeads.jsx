@@ -1,5 +1,5 @@
 /**
- * Business leads surfaced by Trip Swipe activity.
+ * Business leads.
  *
  * GET   /api/admin/business-leads       → { leads: [...] }
  * PATCH /api/admin/business-leads/:id   status, notes
@@ -26,7 +26,7 @@ export default function BusinessLeads() {
     <>
       <PageHeader
         title="Business leads"
-        description="Listings getting enough Trip Swipe attention to be worth a sales call."
+        description="Inbound interest from the public sign-up form and sales pipeline."
       />
 
       <Notice tone="info" title="Same records as Platform → Leads">
@@ -39,7 +39,7 @@ export default function BusinessLeads() {
       <CrudSection
         title="Leads"
         resource={businessLeadsResource}
-        labelFor={(row) => row.business_name || row.entity_slug}
+        labelFor={(row) => row.business_name || row.entity_slug || row.name}
         canCreate={false}
         canDelete={false}
         emptyTitle="No business leads"
