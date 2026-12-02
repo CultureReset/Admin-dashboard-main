@@ -12,6 +12,7 @@ import { TopBar } from './TopBar.jsx';
 import { modules } from '../modules/registry.js';
 import { LoadingBlock, EmptyState } from '../ui/primitives.jsx';
 import { SectionBoundary } from './SectionBoundary.jsx';
+import { PublicVisibilityNotice } from '../components/PublicVisibilityNotice.jsx';
 import './AppShell.css';
 
 export function AppShell() {
@@ -40,6 +41,7 @@ export function AppShell() {
                 path={module.path}
                 element={
                   <SectionBoundary moduleId={module.id} label={module.label}>
+                    <PublicVisibilityNotice moduleId={module.id} />
                     <Suspense fallback={<LoadingBlock label={`Loading ${module.label}…`} />}>
                       <module.Component module={module} />
                     </Suspense>
