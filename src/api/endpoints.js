@@ -241,6 +241,8 @@ export const endpoints = {
     coverage: () => `${ADMIN}/business-invites/coverage`,
     list: () => `${ADMIN}/business-invites`,
     create: () => `${ADMIN}/business-invites`,
+    /** { slugs, channel: 'email' | 'none', dry_run } — dry_run defaults to true on the API. Never SMS. */
+    bulk: () => `${ADMIN}/business-invites/bulk`,
   },
 
   /**

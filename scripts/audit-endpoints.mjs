@@ -38,6 +38,11 @@ const apiRoot = resolve(process.argv[2] || join(here, '..', '..', 'gcr-api-clean
 const KNOWN_MISSING = new Set([
   // business-leads, community-photos and the settings keys used to be listed
   // here; gcr-api-clean serves all of them now (routes/admin-settings.js).
+
+  // POST /api/admin/business-invites/bulk arrives with gcr-api-clean #139.
+  // Remove this line once #139 is deployed. The Businesses screen keeps bulk
+  // invites switched off until the API reports owner status.
+  'endpoints.businessInvites.bulk',
 ]);
 
 /* ── read the API's real route table, in registration order ──────────────── */
