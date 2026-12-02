@@ -45,6 +45,8 @@ import { Sparkline, BreakdownBars } from '../engagement/charts.jsx';
 import { fields } from '../../lib/fields.jsx';
 import '../engagement/charts.css';
 import '../../ui/chips.css';
+import { openDashboardAsAdmin } from '../../lib/openDashboardAsAdmin.js';
+import BusinessAppsPanel from './BusinessAppsPanel.jsx';
 import './BusinessProfile.css';
 
 /* ── value rendering ─────────────────────────────────────────────────────── */
@@ -547,10 +549,11 @@ export default function BusinessProfile() {
   const [addingSection, setAddingSection] = useState(false);
   const [sectionFilter, setSectionFilter] = useState('');
   const toast = useToast();
+  const [openingDashboard, setOpeningDashboard] = useState(false);
 
   /* business picker — only when no slug is chosen */
   const list = useAsync(
-    async () => (slugParam ? null : api.get(endpoints.entities.list(), { query: { limit: 2000 } })),
+    async () => (slugParam ? null : api.get(endpoints.entities.list())),
     [slugParam],
     { initialData: null },
   );
@@ -705,7 +708,27 @@ export default function BusinessProfile() {
 
   const entity = profile.data?.entity;
 
+  const handleOpenDashboard = async () => {
+    if (!slugParam) {
+      toast.error('No business slug on this page.');
+      return;
+    }
+    setOpeningDashboard(true);
+    try {
+      const result = await openDashboardAsAdmin(slugParam);
+      if (!result.ok) {
+        toast.error(result.error || 'Could not open dashboard.');
+        return;
+      }
+      if (result.warning) toast.info(result.warning, 'Opened');
+      else toast.success(`Opening ${slugParam}…`);
+    } finally {
+      setOpeningDashboard(false);
+    }
+  };
+
   return (
+
     <div>
       <PageHeader
         title={entity?.name || slugParam}
@@ -719,6 +742,16 @@ export default function BusinessProfile() {
             <Button variant="ghost" onClick={() => navigate('/directory/profile')}>
               All businesses
             </Button>
+            {slugParam && (
+              <Button
+                variant="ghost"
+                disabled={openingDashboard}
+                title={`Open ${slugParam} in the business dashboard as admin`}
+                onClick={handleOpenDashboard}
+              >
+                {openingDashboard ? 'Opening…' : 'Open dashboard'}
+              </Button>
+            )}
             <Button variant="ghost" onClick={() => setShowEmpty((v) => !v)}>
               {showEmpty ? 'Hide empty' : 'Show what is missing'}
             </Button>
@@ -738,6 +771,13 @@ export default function BusinessProfile() {
             <Stat label="Total rows" value={profile.data.total_rows} />
             <Stat label="Database tables searched" value={profile.data.tables_scanned} hint="every table keyed by slug" />
             <Stat label="Type" value={entity?.entity_type || '—'} hint={entity?.city || ''} />
+          </div>
+
+          <div className="bp__apps-wrap">
+            <BusinessAppsPanel
+              businessId={entity?.id || entity?.site_id || slugParam}
+              onChanged={() => profile.reload()}
+            />
           </div>
 
           {!sections.length && (

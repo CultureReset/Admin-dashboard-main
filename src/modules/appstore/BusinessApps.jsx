@@ -1,9 +1,11 @@
 /**
- * Which apps each business has installed.
+ * Which apps each business (entity slug) has installed.
  *
- * GET    /api/admin/businesses?include_apps=true
- * POST   /api/admin/site-apps    { site_id, app_id }
- * DELETE /api/admin/site-apps    { site_id, app_id }
+ * Data sources (same as Directory — all entity slugs, not the 625-row
+ * /api/admin/businesses table):
+ *   GET /api/admin/gcr/entities          → full list (~4,155)
+ *   GET /api/admin/entity-modules/summary → { catalog, installs_by_slug }
+ * Install/uninstall: POST /api/admin/businesses/:slug/modules { key, enabled }
  */
 
 import { useMemo, useState } from 'react';
@@ -12,132 +14,194 @@ import { DataTable } from '../../ui/DataTable.jsx';
 import { Modal, useConfirm } from '../../ui/Modal.jsx';
 import { useToast } from '../../ui/Toast.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
-import { api, unwrapList } from '../../api/client.js';
+import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
-import { columns, formatMoney } from '../../lib/fields.jsx';
+import { columns } from '../../lib/fields.jsx';
+import {
+  catalogKey,
+  catalogLabel,
+  extractCatalog,
+} from '../../lib/moduleCatalog.js';
+import { openDashboardAsAdmin } from '../../lib/openDashboardAsAdmin.js';
+
+function normalizeCatalog(rows) {
+  return (rows || []).map((row) => {
+    const key = catalogKey(row);
+    return {
+      ...row,
+      key,
+      app_id: row.app_id || key,
+      name: catalogLabel(row),
+      description: row.description || row.tagline || null,
+      active: row.active !== false,
+      is_core: row.is_core === true,
+    };
+  });
+}
 
 export default function BusinessApps() {
   const toast = useToast();
   const [managing, setManaging] = useState(null);
   const [confirm, confirmElement] = useConfirm();
+  const [manageBusy, setManageBusy] = useState(null);
+  const [openingSlug, setOpeningSlug] = useState(null);
 
-  const businessesQuery = useAsync(
-    async () =>
-      unwrapList(await api.get(endpoints.businesses.list(), { query: { include_apps: true } }), [
-        'businesses',
-      ]),
+  const dataQuery = useAsync(
+    async () => {
+      const [entitiesRes, summary] = await Promise.all([
+        // No limit — same as Directory /directory/businesses (paginated .range on API).
+        api.get(endpoints.entities.list()),
+        api.get(endpoints.entityModules.summary()),
+      ]);
+      const entities = Array.isArray(entitiesRes?.entities) ? entitiesRes.entities : [];
+      const catalog = normalizeCatalog(extractCatalog(summary));
+      const installsBySlug = summary?.installs_by_slug && typeof summary.installs_by_slug === 'object'
+        ? summary.installs_by_slug
+        : {};
+      return {
+        catalog,
+        entities,
+        installsBySlug,
+        totalInstalls: Number(summary?.total_installs) || 0,
+        slugsWithInstalls: Number(summary?.slugs_with_installs) || Object.keys(installsBySlug).length,
+      };
+    },
     [],
-    { initialData: [] },
+    {
+      initialData: {
+        catalog: [],
+        entities: [],
+        installsBySlug: {},
+        totalInstalls: 0,
+        slugsWithInstalls: 0,
+      },
+    },
   );
 
-  const appsQuery = useAsync(
-    async () => unwrapList(await api.get(endpoints.apps.list()), ['apps']),
-    [],
-    { initialData: [] },
-  );
-
-  const businesses = businessesQuery.data || [];
-  const apps = appsQuery.data || [];
+  const catalog = dataQuery.data?.catalog || [];
+  const entities = dataQuery.data?.entities || [];
+  const installsBySlug = dataQuery.data?.installsBySlug || {};
 
   const rows = useMemo(
     () =>
-      businesses.map((business) => {
-        const installed = business.apps || business.site_apps || [];
+      entities.map((entity) => {
+        const slug = entity.slug;
+        const install = installsBySlug[slug] || null;
+        const keys = install?.keys || [];
         return {
-          ...business,
-          __installed: installed,
-          __count: installed.length,
-          __spend: installed.reduce((sum, entry) => {
-            const appId = typeof entry === 'string' ? entry : entry.app_id;
-            const app = apps.find((a) => a.app_id === appId);
-            return sum + Number(app?.monthly_price || 0);
-          }, 0),
+          ...entity,
+          slug,
+          name: entity.name || slug,
+          __installed: keys.map((key) => ({ key })),
+          __count: install?.count ?? keys.length,
         };
       }),
-    [businesses, apps],
+    [entities, installsBySlug],
   );
 
-  const totalInstalls = rows.reduce((sum, row) => sum + row.__count, 0);
-  const monthlyTotal = rows.reduce((sum, row) => sum + row.__spend, 0);
+  const totalInstalls = dataQuery.data?.totalInstalls
+    ?? rows.reduce((sum, row) => sum + row.__count, 0);
 
-  const install = async (business, appId) => {
+  const handleOpenDashboard = async (business) => {
+    const slug = business?.slug || business?.subdomain || '';
+    if (!slug) {
+      toast.error('That row has no slug to open.');
+      return;
+    }
+    setOpeningSlug(slug);
     try {
-      await api.post(endpoints.apps.siteApps(), { site_id: business.id, app_id: appId });
-      toast.success('App installed.');
-      await businessesQuery.reload();
-      setManaging(null);
-    } catch (err) {
-      toast.error(err);
+      const result = await openDashboardAsAdmin(slug);
+      if (!result.ok) {
+        toast.error(result.error || 'Could not open dashboard.');
+        return;
+      }
+      if (result.warning) toast.info(result.warning, 'Opened');
+      else toast.success(`Opening ${slug}…`);
+    } finally {
+      setOpeningSlug(null);
     }
   };
 
-  const uninstall = async (business, appId) => {
+  const setEnabled = async (business, key, enabled) => {
+    const slug = business?.slug;
+    if (!slug || !key) return;
+    setManageBusy(key);
+    try {
+      await api.post(endpoints.businesses.modules(slug), { key, enabled });
+      toast.success(enabled ? 'App installed.' : 'App uninstalled.', enabled ? undefined : 'Removed');
+      await dataQuery.reload();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setManageBusy(null);
+    }
+  };
+
+  const uninstall = async (business, key) => {
+    const label = catalog.find((a) => catalogKey(a) === key);
     const ok = await confirm({
       title: 'Uninstall app',
-      message: `Remove ${appId} from ${business.name}?`,
+      message: `Remove ${catalogLabel(label) || key} from ${business.name}?`,
       confirmLabel: 'Uninstall',
     });
     if (!ok) return;
-    try {
-      // The API takes the identifiers in the body, not the path.
-      await api.del(endpoints.apps.siteApps(), {
-        body: { site_id: business.id, app_id: appId },
-      });
-      toast.success('App uninstalled.', 'Removed');
-      await businessesQuery.reload();
-      setManaging(null);
-    } catch (err) {
-      toast.error(err);
-    }
+    await setEnabled(business, key, false);
   };
 
-  const current = managing ? rows.find((row) => row.id === managing.id) : null;
-  const installedIds = (current?.__installed || []).map((entry) =>
-    typeof entry === 'string' ? entry : entry.app_id,
+  const current = managing
+    ? rows.find((row) => row.slug === managing.slug)
+    : null;
+  const installedKeys = new Set(
+    (current?.__installed || []).map((entry) =>
+      typeof entry === 'string' ? entry : entry.key || entry.app_id,
+    ),
   );
 
   return (
     <>
       <PageHeader
         title="Business apps"
-        description="Which apps each business has installed, and what that costs them."
-        actions={
-          <Button
-            onClick={() => {
-              businessesQuery.reload();
-              appsQuery.reload();
-            }}
-          >
-            Refresh
-          </Button>
-        }
+        description="Every business in the directory, with installs from entity_modules."
+        actions={<Button onClick={() => dataQuery.reload()}>Refresh</Button>}
       />
 
       <div className="grid-auto" style={{ marginBottom: 'var(--space-5)' }}>
-        <Stat label="Businesses" value={businesses.length} />
+        <Stat label="Businesses" value={rows.length} />
+        <Stat label="With installs" value={dataQuery.data?.slugsWithInstalls ?? 0} />
         <Stat label="Total installs" value={totalInstalls} tone="primary" />
-        <Stat label="Monthly app revenue" value={formatMoney(monthlyTotal)} tone="success" />
-        <Stat label="Apps in catalogue" value={apps.length} />
+        <Stat label="Apps in catalogue" value={catalog.length} />
       </div>
 
       <Card padded={false}>
         <div style={{ padding: 'var(--space-4) var(--space-5)' }}>
-          {appsQuery.error && <ErrorState error={appsQuery.error} onRetry={appsQuery.reload} />}
+          {dataQuery.error && <ErrorState error={dataQuery.error} onRetry={dataQuery.reload} />}
           <DataTable
             columns={[
-              columns.primary('name', 'Business', 'domain'),
+              {
+                key: 'name',
+                header: 'Business',
+                // Search name + slug (Directory has 4k+ rows; slug search finds test-pizza etc.)
+                value: (row) => `${row.name || ''} ${row.slug || ''}`,
+                render: (row) => (
+                  <div>
+                    <div className="ui-cell-primary">{row.name || <span className="faint">—</span>}</div>
+                    {row.slug && <div className="ui-cell-sub mono">{row.slug}</div>}
+                  </div>
+                ),
+              },
               {
                 key: '__installed',
                 header: 'Installed apps',
+                searchable: false,
                 render: (row) =>
                   row.__count === 0 ? (
                     <span className="faint">None</span>
                   ) : (
                     <span className="row-wrap" style={{ gap: 4 }}>
                       {row.__installed.slice(0, 5).map((entry, index) => {
-                        const appId = typeof entry === 'string' ? entry : entry.app_id;
-                        const app = apps.find((a) => a.app_id === appId);
-                        return <Badge key={`${appId}-${index}`}>{app?.name || appId}</Badge>;
+                        const key = typeof entry === 'string' ? entry : entry.key;
+                        const app = catalog.find((a) => catalogKey(a) === key);
+                        return <Badge key={`${key}-${index}`}>{catalogLabel(app) || key}</Badge>;
                       })}
                       {row.__count > 5 && <span className="faint">+{row.__count - 5}</span>}
                     </span>
@@ -145,29 +209,39 @@ export default function BusinessApps() {
               },
               columns.number('__count', 'Count'),
               {
-                key: '__spend',
-                header: 'Monthly',
-                align: 'right',
-                render: (row) => formatMoney(row.__spend),
-              },
-              {
                 key: '__actions',
                 header: '',
                 align: 'right',
                 sortable: false,
                 searchable: false,
                 stopPropagation: true,
-                render: (row) => (
-                  <Button size="sm" onClick={() => setManaging(row)}>Manage</Button>
-                ),
+                render: (row) => {
+                  const slug = row.slug || row.subdomain || '';
+                  const opening = openingSlug && openingSlug === slug;
+                  return (
+                    <span className="ui-cell-actions" style={{ display: 'inline-flex', gap: 6 }}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={!slug || Boolean(opening)}
+                        title={slug ? `Open ${slug} in the business dashboard as admin` : 'No slug'}
+                        onClick={() => handleOpenDashboard(row)}
+                      >
+                        {opening ? 'Opening…' : 'Open dashboard'}
+                      </Button>
+                      <Button size="sm" onClick={() => setManaging(row)}>Manage</Button>
+                    </span>
+                  );
+                },
               },
             ]}
             rows={rows}
-            loading={businessesQuery.loading}
-            error={businessesQuery.error}
-            onRetry={businessesQuery.reload}
-            searchPlaceholder="Search businesses…"
-            emptyTitle="No businesses"
+            rowKey="slug"
+            loading={dataQuery.loading}
+            error={dataQuery.error}
+            onRetry={dataQuery.reload}
+            searchPlaceholder="Search by name or slug…"
+            emptyTitle="No businesses in the directory"
           />
         </div>
       </Card>
@@ -178,36 +252,50 @@ export default function BusinessApps() {
         size="lg"
         title={current ? `Apps — ${current.name}` : ''}
       >
-        {appsQuery.loading && <LoadingBlock />}
-        {current && !appsQuery.loading && (
+        {dataQuery.loading && <LoadingBlock />}
+        {current && !dataQuery.loading && (
           <ul className="sec-editor__items">
-            {apps.map((app) => {
-              const isInstalled = installedIds.includes(app.app_id);
+            {catalog.map((app) => {
+              const key = catalogKey(app);
+              const isInstalled = installedKeys.has(key);
+              const busy = manageBusy === key;
+              const core = app.is_core === true;
               return (
-                <li className="sec-editor__item" key={app.app_id}>
+                <li className="sec-editor__item" key={key}>
                   <div className="sec-editor__itembody">
                     <div className="sec-editor__itemname">
                       {app.icon ? `${app.icon} ` : ''}
-                      {app.name}
+                      {catalogLabel(app)}
                       {isInstalled && <Badge tone="success">Installed</Badge>}
-                      {!app.active && <Badge tone="warning">Unlisted</Badge>}
+                      {core ? <Badge>Core</Badge> : null}
                     </div>
                     <div className="sec-editor__itemdesc">{app.description}</div>
                   </div>
-                  <div className="sec-editor__price">{formatMoney(app.monthly_price) || 'Free'}</div>
                   {isInstalled ? (
-                    <Button size="sm" variant="danger" onClick={() => uninstall(current, app.app_id)}>
-                      Uninstall
-                    </Button>
+                    core ? null : (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() => uninstall(current, key)}
+                      >
+                        {busy ? '…' : 'Uninstall'}
+                      </Button>
+                    )
                   ) : (
-                    <Button size="sm" variant="primary" onClick={() => install(current, app.app_id)}>
-                      Install
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => setEnabled(current, key, true)}
+                    >
+                      {busy ? '…' : 'Install'}
                     </Button>
                   )}
                 </li>
               );
             })}
-            {apps.length === 0 && <p className="muted">The app catalogue is empty.</p>}
+            {catalog.length === 0 && <p className="muted">The app catalogue is empty.</p>}
           </ul>
         )}
       </Modal>

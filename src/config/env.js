@@ -85,6 +85,16 @@ export const config = {
    */
   publicSiteUrl: normalizeBase(read('publicSiteUrl', 'VITE_PUBLIC_SITE_URL', '')),
 
+  /**
+   * Business-owner dashboard (Dashboards-users-). Used by the per-row
+   * "View as" action and "View as this business" on Business Profiles.
+   * Acting-slug mechanism reads ?business=<slug> (not ?slug=). Override
+   * per deploy; never hardcode a business list here.
+   */
+  businessDashboardUrl: normalizeBase(
+    read('businessDashboardUrl', 'VITE_BUSINESS_DASHBOARD_URL', 'https://dashboards-users.vercel.app'),
+  ),
+
   appName: read('appName', 'VITE_APP_NAME', 'CyberCheck Admin'),
   appShortName: read('appShortName', 'VITE_APP_SHORT_NAME', 'CyberCheck'),
 
@@ -103,6 +113,21 @@ export function apiUrl(path) {
   const suffix = String(path || '');
   const normalized = suffix.startsWith('/') ? suffix : `/${suffix}`;
   return `${config.apiBaseUrl}${normalized}`;
+}
+
+/**
+ * Legacy deep-link into the business dashboard for one listing (`?business=`).
+ * Prefer `openDashboardAsAdmin` (src/lib/openDashboardAsAdmin.js), which mints
+ * a one-time pass via POST /api/admin/impersonate and opens the signed URL.
+ * This helper remains for fallbacks when that API is not available yet.
+ */
+export function businessDashboardViewUrl(slug, { pass } = {}) {
+  const base = config.businessDashboardUrl;
+  if (!base || !slug) return null;
+  const url = new URL(base.includes('://') ? base : `https://${base}`);
+  url.searchParams.set('business', String(slug));
+  if (pass) url.searchParams.set('pass', String(pass));
+  return url.toString();
 }
 
 export default config;

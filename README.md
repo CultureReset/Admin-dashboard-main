@@ -1,134 +1,166 @@
-# CyberCheck Admin Dashboard
+# CyberCheck Admin
 
-A modular React rebuild of the CyberCheck admin dashboard, wired to the
-`gcr-api-clean` API.
+The operator console for Gulf Coast Radar and CyberCheck: one place to see and manage every business on the platform. It is a modular React app with about a hundred routed sections, a shared UI kit, and a single file that knows every API path. It talks only to [gcr-api-clean](https://github.com/CultureReset/gcr-api-clean) and holds no database key.
 
-This replaces the single 23,000-line `admin.html` in `cybercheck-login` with 60+
-independent section modules, a shared UI kit, and one place that knows every API
-path. Nothing in `gcr-api-clean` was changed, and nothing in `cybercheck-login`
-was removed — this is a new application alongside them.
+Production: `https://admin-dashboard-main.vercel.app`. The screen a business owner signs in to is a separate app, [Dashboards-users-](https://github.com/CultureReset/Dashboards-users-).
 
-## Running it
+![Overview](docs/images/overview.png)
+
+## What you can do with it
+
+- **Directory.** Edit any business in the Entity Editor (info, hours, photos, tags, features, menus, sections, pages, listing data, calendar), review claims and sign-ups, and open a business's own dashboard as that business.
+- **Menus and QR.** Menu builder, QR menus and scan tracking, referral partners, daily SMS update links.
+- **Booking platform.** Offerings, bookings, promos, booking sources, calendar feeds, capacity, availability search and the embeddable website calendar.
+- **Content.** Events, artists, song requests and tips, specials, the ad network, page rails, coupons, tags and bulk uploads.
+- **AI tools, engagement and Trip Swipe.** AI settings and test chat, visitor analytics, reviews, customers, messaging, and the tourist app's cards, rewards and SMS settings.
+- **Automations.** Build a trigger and steps once, test against one business, publish a version, and push it to every business or an audience. Rollouts and a run log show what happened.
+- **Store.** The App Store control panel: add an item (app, module, map, parser, automation, box release, integration), publish versions, decide who gets it (free, in a plan, or granted to one business), and push it as a release, an offer, an install or a forced update, with a preview of who would receive it.
+- **Ghost boxes.** A read-only fleet view: every on-site box at every business, the release it runs, and whether it is online.
+- **NEXT GENT.** Paperclip screens for store publishing, the core menu, platform businesses and platform users, served through this site's `/api/paperclip` proxy.
+
+| Store | Ghost boxes |
+| --- | --- |
+| ![Store: items](docs/images/store.png) | ![Ghost boxes](docs/images/ghost-boxes.png) |
+
+## Getting started
 
 ```bash
+git clone https://github.com/CultureReset/Admin-dashboard-main.git
+cd Admin-dashboard-main
 npm install
-cp .env.example .env      # set VITE_API_BASE_URL
-npm run dev               # http://localhost:5173
-npm run build             # production build to dist/
-npm run preview           # serve the build
-npm run lint
+cp .env.example .env
+npm run dev                # http://localhost:5173
 ```
 
-Sign in with an admin account from the `admin_users` table —
-`POST /api/admin/login` returns the JWT the dashboard stores.
+Sign in with an admin account. The login screen calls `POST /api/admin/login` on gcr-api-clean and stores the returned token.
 
-## Nothing is hardcoded
+To work against a local API without changing any code, proxy `/api` through the dev server:
 
-That was the point of the rebuild, so it is worth being specific about what it
-means here.
+```bash
+VITE_DEV_API_PROXY=http://localhost:3000 VITE_API_BASE_URL= npm run dev
+```
 
-**No hostnames in source.** Every environment value resolves through
-`src/config/env.js`, in this order: `window.__ADMIN_CONFIG__` → `import.meta.env`
-→ a documented fallback. A deployment can be repointed at a different API by
-defining `window.__ADMIN_CONFIG__` in a `config.js` served next to `index.html`,
-with no rebuild. Platform → Settings shows every resolved value and the variable
-that set it.
+### Scripts
 
-**No API paths in components.** All 200+ paths live in `src/api/endpoints.js` as
-functions of their parameters. A route change in `gcr-api-clean` is a one-line
-edit there, not a search across sixty files.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server. |
+| `npm run build` | Production build into `dist/`. |
+| `npm run preview` | Serve the build. |
+| `npm run lint` | oxlint on `src/`. |
+| `npm run audit:endpoints` | Check every path the dashboard can call against the routes gcr-api-clean actually mounts. |
+| `npm run sections:map` | Regenerate `src/modules/sectionMap.generated.json`, the section-to-endpoints map behind the Sections index. |
+| `npm run sections:check` | Fail if that map is out of date. |
+| `npm run verify` | Lint, endpoint audit, section-map check and build. |
 
-**No hand-written navigation or routes.** `src/modules/registry.js` lists every
-section once; the sidebar, the router, and the Overview page's index are all
-generated from it. Adding a section is a file plus one entry.
+The endpoint audit reads a gcr-api-clean checkout. Pass its path if it is not a sibling folder:
 
-**No hand-written forms or tables.** Fields and columns are descriptors.
-The Entity Editor's Info tab is ~40 fields defined as data in
-`src/modules/directory/entitySchema.js`, mirroring the real `entity` table;
-`SchemaForm` renders, validates, and submits them. `DataTable` works the same
-way for columns, with search, sort, and pagination built in.
+```console
+$ node scripts/audit-endpoints.mjs ../gcr-api-clean
+  resolve cleanly     360
+  known missing       10  (declared, surfaced in the UI)
+  UNEXPECTED missing  0
+  SHADOWED            0
 
-**No hardcoded businesses, slugs, or IDs.** Every screen that operates on a
-business gets it from `EntityPicker`, which loads the directory once and shares
-the selection across sections and across reloads.
+OK — every endpoint resolves to the handler it names.
+```
 
-**No repeated CRUD plumbing.** `createResource` + `useResource` + `CrudSection`
-turn "list, create, edit, delete" into a descriptor. That is why most section
-modules are 40–80 lines and behave identically.
+It fails on two kinds of defect: a path that matches no route (a 404 at runtime), and a path that is *shadowed*, where a literal segment would be bound to a route parameter and silently hit the wrong handler.
 
-**No colour literals in components.** Everything routes through the design
-tokens in `src/styles/theme.css`, which is also what makes the light/dark toggle
-a single attribute flip.
+To test against the live API's behaviour instead of its source, run the read-only smoke test:
 
-## Layout
+```bash
+node scripts/smoke-test.mjs --base https://gcr-api-clean.vercel.app --email you@example.com --password '…'
+node scripts/smoke-test.mjs --base https://gcr-api-clean.vercel.app --token <admin token> --section <id> --json
+```
+
+## Configuration
+
+Every value resolves through `src/config/env.js`, in this order: `window.__ADMIN_CONFIG__` at runtime, then the `VITE_*` build variable, then the default. Platform → Settings shows every resolved value and where it came from.
+
+| Runtime key | Build variable | Default |
+| --- | --- | --- |
+| `apiBaseUrl` | `VITE_API_BASE_URL` | `https://gcr-api-clean.vercel.app` |
+| `authTokenKey` | `VITE_AUTH_TOKEN_KEY` | `cc_admin_token` (the `localStorage` key for the session) |
+| `requiredRole` | `VITE_REQUIRED_ROLE` | `admin` |
+| `publicSiteUrl` | `VITE_PUBLIC_SITE_URL` | none; used for claim and preview links |
+| `businessDashboardUrl` | `VITE_BUSINESS_DASHBOARD_URL` | `https://dashboards-users.vercel.app` |
+| `appName`, `appShortName` | `VITE_APP_NAME`, `VITE_APP_SHORT_NAME` | `CyberCheck Admin`, `CyberCheck` |
+| `defaultPageSize` | `VITE_DEFAULT_PAGE_SIZE` | `50` |
+| `requestTimeoutMs` | `VITE_REQUEST_TIMEOUT_MS` | `45000` |
+
+Repoint a built deployment at another API with no rebuild by defining the runtime object before the app loads. `index.html` already initialises it to `{}`:
+
+```html
+<script>
+  window.__ADMIN_CONFIG__ = { apiBaseUrl: 'https://api.example.com' };
+</script>
+```
+
+On Vercel, the NEXT GENT screens also need `PAPERCLIP_SERVER_URL`, read by `api/paperclip/[...path].js`. Locally, the dev server proxies `/api/paperclip` to `PAPERCLIP_DEV_SERVER` (default `http://localhost:3100`).
+
+## How it is built
+
+**One list of sections.** `src/modules/registry.js` declares every section once, with its group, path, lazy-loaded component, description, whether it is hidden from the sidebar, and its status. The sidebar, the router and the Overview index are all generated from it. Adding a section is a file and one entry:
+
+```js
+{
+  id: 'gcr-events',
+  label: 'Events',
+  icon: '📅',
+  group: 'content',
+  path: '/content/events',
+  description: 'Events across every entity — create, edit, and remove.',
+  load: () => import('./content/Events.jsx'),
+},
+```
+
+Add `hidden: true` to keep a section routable but out of the sidebar, and `status: 'partial'` when it depends on a route the API does not serve.
+
+**One list of API paths.** Every path lives in `src/api/endpoints.js` as a function of its parameters. A route change in gcr-api-clean is a one-line edit there.
+
+**Forms and tables are data.** `SchemaForm` renders, validates and submits field descriptors; the Entity Editor's Info tab is defined in `src/modules/directory/entitySchema.js`, mirroring the `entity` table. `DataTable` does the same for columns, with search, sort and pagination. `createResource`, `useResource` and `CrudSection` turn list, create, edit and delete into a descriptor.
+
+**No hardcoded businesses.** Every screen that works on one business gets it from `EntityPicker`, which loads the directory once and keeps the selection across sections and reloads.
+
+**Theme tokens.** Colours come from `src/styles/theme.css`, which is what makes the light and dark toggle a single attribute flip.
+
+### Honest failure
+
+Where gcr-api-clean has no route for a screen, the screen is wired to the path the legacy dashboard used and says on screen that the route is not deployed, naming it, instead of showing a form that appears to save. Those sections are marked `partial` in the registry, carry an amber `!` in the sidebar, and are listed in Platform → Settings. See [`docs/ENDPOINT-STATUS.md`](docs/ENDPOINT-STATUS.md).
+
+The API client (`src/api/client.js`) tells a missing endpoint (404 or 405) apart from a network failure and a server error, and treats a `207 { success: false }` response as a failure even though it passes `response.ok`.
+
+## Project layout
 
 ```
 src/
-├── config/env.js            runtime configuration — the only place env is read
+├── config/env.js            runtime configuration, the only place env is read
 ├── api/
 │   ├── endpoints.js         every API path, once
 │   ├── client.js            fetch wrapper: auth, JSON, timeouts, typed errors
 │   ├── createResource.js    generic CRUD factory
 │   └── resources.js         resource definitions per domain
 ├── auth/                    token store, AuthContext, login screen
-├── ui/                      DataTable, SchemaForm, Modal, Tabs, Toast, CrudSection…
+├── ui/                      DataTable, SchemaForm, Modal, Tabs, Toast, CrudSection
 ├── hooks/                   useAsync, useAction, useResource, usePersistentState
 ├── components/              EntityPicker, ConfigCard, SectionedItemsEditor
-├── lib/                     field/column helpers, content schemas, CSV parser
+├── lib/                     field and column helpers, content schemas, CSV parser
 ├── shell/                   sidebar, top bar, routing, error boundary, theme
 └── modules/
     ├── registry.js          the one list of sections
-    ├── home/ menu/ directory/ content/ ai/ engagement/ tripswipe/ appstore/ platform/
-    └── directory/tabs/      the Entity Editor's nine tabs, themselves a registry
+    ├── sectionMap.generated.json
+    └── home/ menu/ directory/ booking/ content/ ai/ engagement/ tripswipe/
+        automations/ appstore/ store/ platform/ nextgent/
+api/paperclip/               Vercel edge function forwarding /api/paperclip/* to PAPERCLIP_SERVER_URL
+scripts/                     audit-endpoints, generate-section-map, smoke-test, test-form-values
+docs/                        DEPLOY.md, ENDPOINT-STATUS.md, screenshots
 ```
 
-## Sections
+## Deployment
 
-All 62 nav entries from the legacy dashboard, in the same nine groups:
+`vercel.json` builds with `npm run build`, serves `dist/`, rewrites every non-asset, non-API path to `index.html`, and caches hashed assets for a year. [`docs/DEPLOY.md`](docs/DEPLOY.md) walks through the database SQL the screens expect, the API deployment, and a one-command check that the deployed pair works.
 
-- **Overview**
-- **Menu & QR** — Menu Builder, QR Menus, QR Tracker, Reviews, Referral
-  Partners, Daily SMS Links, Menu Editors Hub
-- **GCR Directory** — Businesses, Entity Editor, Site Editor, Claims
-- **Content** — Events, Artists, Song Requests & Tips, Specials, Ad Network,
-  Page Rails, AI Config, Coupons, Tags & SEO, Bulk Upload, Bulk Events
-- **AI Tools** — AI Chat, AI Data Organizer, AI Index / RAG, AI Settings
-- **Engagement** — Analytics, Reviews, Customers, SMS / Messaging, Social
-- **Trip Swipe** — Overview, Businesses, Tourists, Swipe Analytics, AI Feedback,
-  Concierge Test, Swipe Questions, Sponsored, Tonight Cards, Points & Rewards,
-  Text Sign-Up QR Codes, Auth Settings, Button Config, SMS Settings, SMS Blasts,
-  Business Leads, Guest Photos
-- **App Store** — App Manager, Business Apps
-- **Platform** — Businesses, Leads, Bookings, Sales Pages, AR Hunts,
-  Integrations, Users, API Keys, Settings
+## Branches
 
-The Entity Editor carries nine tabs: Info, Hours, Photos, Tags, Features,
-Content (menu / drinks / happy hour / events / specials), Sections, Details (ten
-per-entity collections), and Pages.
-
-## Honest failure
-
-Read `docs/ENDPOINT-STATUS.md` before assuming a screen is broken.
-
-Of the 117 API paths the legacy dashboard calls, 34 have no matching route in
-`gcr-api-clean`. Where a working route existed, this app uses it. Where none
-does, the screen is wired to the same path the old dashboard used and **says on
-screen** that the route is not deployed, naming the path — rather than showing a
-form that appears to save and does not. Those sections carry an amber `!` in the
-sidebar and are listed in Platform → Settings.
-
-The API client distinguishes a missing endpoint (404/405) from a network failure
-from a server error, because those need different fixes. `PATCH` responses that
-return `207 { success: false }` are treated as failures, not successes — a 207
-passes `response.ok` and would otherwise look like a clean save.
-
-## Verification
-
-`npm run build` and `npm run lint` both pass clean. All 61 routes were walked in
-headless Chromium against a stubbed API: every section mounted and rendered with
-zero page errors and zero console errors.
-
-Live API calls could not be exercised from the build environment — outbound
-network access is sandboxed — so request/response shapes were derived from
-`gcr-api-clean`'s route handlers and `schema.sql` rather than from live traffic.
-Worth a pass against the real API before relying on the less-trafficked screens.
+The default branch carries the Store, Ghost boxes, Automations and NEXT GENT screens. `main` has two later merges that are not on the default branch yet: the Business logins screen and a `/node` proxy rewrite. Bring the two lines together before treating either as the whole app.

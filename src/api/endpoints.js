@@ -12,6 +12,7 @@
  *   /api/admin        → routes/admin.js
  *   /api/admin/tourists      → routes/admin-tourists.js
  *   /api/admin/data          → routes/admin-data.js
+ *   /api/admin/impersonate  → routes/admin-impersonate.js
  *   /api/admin/setup-questions → routes/setup-questions.js
  *   /api/gcr          → routes/gcr.js
  *   /api/qr           → routes/qr.js
@@ -47,6 +48,15 @@ export const endpoints = {
     /** Cheap authenticated GET used to prove a token is real and admin-role. */
     verify: () => `${ADMIN}/gcr/claims?limit=1`,
     users: () => `${ADMIN}/users`,
+  },
+
+  /**
+   * Open a business dashboard as admin.
+   * POST { slug } → { pass, expires_at, slug, dashboard_url }
+   * Separate mount from the catch-all admin.js router.
+   */
+  admin: {
+    impersonate: () => `${ADMIN}/impersonate`,
   },
 
   // ------------------------------------------------------------ entities ---
@@ -109,8 +119,8 @@ export const endpoints = {
     update: (id) => `${ADMIN}/gcr/events/${seg(id)}`,
     remove: (id) => `${ADMIN}/gcr/events/${seg(id)}`,
     backfillTypes: () => `${ADMIN}/gcr/events/backfill-types`,
-    /** Events are read from the public router — admin.js has no list route. */
-    list: () => `${GCR}/events`,
+    /** Admin list over entity_events (same rows as public /api/gcr/events). */
+    list: () => `${ADMIN}/gcr/events`,
     importBulk: () => `${ADMIN}/gcr/import-events`,
   },
 
@@ -118,7 +128,7 @@ export const endpoints = {
     create: () => `${ADMIN}/gcr/specials`,
     update: (id) => `${ADMIN}/gcr/specials/${seg(id)}`,
     remove: (id) => `${ADMIN}/gcr/specials/${seg(id)}`,
-    list: () => `${GCR}/specials`,
+    list: () => `${ADMIN}/gcr/specials`,
     importBulk: () => `${ADMIN}/gcr/import-specials`,
   },
 
@@ -183,6 +193,34 @@ export const endpoints = {
     endpoint: (id) => `${ADMIN}/intake/webhooks/endpoints/${seg(id)}`,
     testEndpoint: (id) => `${ADMIN}/intake/webhooks/endpoints/${seg(id)}/test`,
     deliveries: () => `${ADMIN}/intake/webhooks/deliveries`,
+  },
+
+  /**
+   * The automation builder — /api/admin/automations.
+   *
+   * Build a trigger + steps once, publish it as a version, push that version
+   * to every business (or some). A business runs the version it was given,
+   * never the draft, so editing here changes nothing on a dashboard until the
+   * next publish and push. `meta` is the step palette, trigger types, events
+   * and industries the builder draws itself from — nothing about a step type
+   * is written into this app.
+   */
+  automations: {
+    meta: () => `${ADMIN}/automations/meta`,
+    list: () => `${ADMIN}/automations`,
+    create: () => `${ADMIN}/automations`,
+    item: (id) => `${ADMIN}/automations/${seg(id)}`,
+    publish: (id) => `${ADMIN}/automations/${seg(id)}/publish`,
+    deployPreview: (id) => `${ADMIN}/automations/${seg(id)}/deploy/preview`,
+    deploy: (id) => `${ADMIN}/automations/${seg(id)}/deploy`,
+    /** Runs the DRAFT against one business, side effects off unless asked. */
+    test: (id) => `${ADMIN}/automations/${seg(id)}/test`,
+    /** Runs the INSTALLED version for one business, for real. */
+    run: (id) => `${ADMIN}/automations/${seg(id)}/run`,
+    installs: (id) => `${ADMIN}/automations/${seg(id)}/installs`,
+    install: (id, slug) => `${ADMIN}/automations/${seg(id)}/installs/${seg(slug)}`,
+    runs: () => `${ADMIN}/automations/runs/recent`,
+    deployments: () => `${ADMIN}/automations/deployments/recent`,
   },
 
   /**
@@ -424,6 +462,30 @@ export const endpoints = {
     reorder: () => `${ADMIN}/setup-questions/reorder`,
   },
 
+  /**
+   * Opt-in campaigns — gcr-api-clean PR #64 admin CRUD.
+   * Tables: optin_campaigns + optin_campaign_fields.
+   *
+   *   GET    /api/admin/optin-campaigns          → {campaigns, total}
+   *          query: ?active=1&entity_slug=&limit=
+   *   POST   /api/admin/optin-campaigns          → 201 {campaign}
+   *          requires keyword, reply_template, page_title
+   *   GET    /api/admin/optin-campaigns/:id      → {campaign}
+   *   PUT    /api/admin/optin-campaigns/:id      → {campaign}
+   *          fields[] replaces the set (send full list + existing ids)
+   *   DELETE /api/admin/optin-campaigns/:id      → {success, id}
+   *
+   * Errors: 400, 409 (duplicate keyword), 404, 503 (migration not applied).
+   * Tourist routes (same PR): GET optin-config, GET sms-cta, POST optin-submit.
+   */
+    optinCampaigns: {
+    list: () => `${ADMIN}/optin-campaigns`,
+    create: () => `${ADMIN}/optin-campaigns`,
+    detail: (id) => `${ADMIN}/optin-campaigns/${seg(id)}`,
+    update: (id) => `${ADMIN}/optin-campaigns/${seg(id)}`,
+    remove: (id) => `${ADMIN}/optin-campaigns/${seg(id)}`,
+  },
+
   // -------------------------------------------------------------- sms ---
   sms: {
     blast: () => `${ADMIN}/sms-blast`,
@@ -433,6 +495,16 @@ export const endpoints = {
     qrCodes: () => '/api/sms/qr-codes',
     qrCode: (id) => `/api/sms/qr-codes/${seg(id)}`,
     qrCodeScans: (id) => `/api/sms/qr-codes/${seg(id)}/scans`,
+  },
+
+  /** TCPA ledger — GET /api/admin/message-consent (phones masked). */
+  messageConsent: {
+    list: () => `${ADMIN}/message-consent`,
+  },
+
+  /** Anonymous guest usage counts — GET /api/admin/guests/summary. */
+  guests: {
+    summary: () => `${ADMIN}/guests/summary`,
   },
 
   // ------------------------------------------------------------ qr/ar ---
@@ -487,13 +559,28 @@ export const endpoints = {
     list: () => `${ADMIN}/businesses`,
     linkUser: () => `${ADMIN}/link-user`,
     invite: () => `${ADMIN}/invite-business`,
+    /**
+     * Per-business module installs + catalog (entity_modules + module_catalog).
+     * GET  → { modules: [{ key, enabled }], catalog|module_catalog: [{ key, name, … }] }
+     * POST → { key, enabled }  (install when enabled:true, uninstall when false)
+     * Catalog is public.module_catalog — not the legacy empty apps table.
+     */
+    modules: (id) => `${ADMIN}/businesses/${seg(id)}/modules`,
   },
 
-  // The admin-scoped app records under /api/admin. `catalog`, `install` and
-  // `uninstall` used to sit here too, pointing at /api/apps — a router
-  // gcr-api-clean has commented out in server.js, superseded by the App Store
-  // (routes/composio.js). Nothing called them and nothing can: the paths 404.
-  // Connecting tools is `connections` below, which is the live replacement.
+  /**
+   * Bulk module_catalog + installs keyed by entity_slug
+   * (GET /api/admin/entity-modules/summary). Not the legacy businesses table.
+   */
+  entityModules: {
+    summary: () => `${ADMIN}/entity-modules/summary`,
+  },
+
+  /**
+   * Legacy `apps` / `site_apps` table routes. The live catalogue is
+   * module_catalog via businesses.modules(); App manager and Business apps
+   * screens use that. These paths remain only for older references / audits.
+   */
   apps: {
     list: () => `${ADMIN}/apps`,
     create: () => `${ADMIN}/apps`,
@@ -757,6 +844,34 @@ export const endpoints = {
    * site-config, sms-config, auth-config — and none of them existed. They are
    * one route now, so another settings screen needs no new endpoint at all.
    */
+  /**
+   * The store (routes/store.js): one catalog for everything the operator
+   * ships, who may have it (free, a plan, a grant), and every push.
+   */
+  store: {
+    meta: () => `${ADMIN}/store/meta`,
+    items: () => `${ADMIN}/store/items`,
+    item: (id) => `${ADMIN}/store/items/${seg(id)}`,
+    versions: (id) => `${ADMIN}/store/items/${seg(id)}/versions`,
+    deployPreview: (id) => `${ADMIN}/store/items/${seg(id)}/deploy/preview`,
+    deploy: (id) => `${ADMIN}/store/items/${seg(id)}/deploy`,
+    installs: (id) => `${ADMIN}/store/items/${seg(id)}/installs`,
+    deployments: () => `${ADMIN}/store/deployments/recent`,
+    plans: () => `${ADMIN}/store/plans`,
+    plan: (key) => `${ADMIN}/store/plans/${seg(key)}`,
+    grants: () => `${ADMIN}/store/grants`,
+    grant: (id) => `${ADMIN}/store/grants/${seg(id)}`,
+    business: (slug) => `${ADMIN}/store/businesses/${seg(slug)}`,
+    businessPlan: (slug) => `${ADMIN}/store/businesses/${seg(slug)}/plan`,
+  },
+
+  /** The fleet of Ghost boxes (routes/admin-ghost.js). Read-only. */
+  ghost: {
+    summary: () => `${ADMIN}/ghost/summary`,
+    nodes: () => `${ADMIN}/ghost/nodes`,
+    requests: (id) => `${ADMIN}/ghost/nodes/${seg(id)}/requests`,
+  },
+
   settings: {
     all: () => `${ADMIN}/settings`,
     get: (key) => `${ADMIN}/settings/${seg(key)}`,
@@ -790,6 +905,20 @@ export const endpoints = {
     item: (key, id) => `${ADMIN}/data/${seg(key)}/${seg(id)}`,
   },
 
+  /**
+   * Business ↔ customer messaging — /api/messaging (routes/messaging.js).
+   *
+   * Mounted on message_threads + business_messages. Auth: authRequired.
+   * GET conversations/:entity_slug returns a bare array of threads with
+   * legacy aliases (business_id, participant_phone, conversation_id).
+   */
+  messaging: {
+    conversations: (slug) => `/api/messaging/conversations/${seg(slug)}`,
+    messages: (threadId) => `/api/messaging/conversations/${seg(threadId)}/messages`,
+    createConversation: () => `/api/messaging/conversations`,
+    send: () => `/api/messaging/messages`,
+  },
+
   // ------------------------------------ paths with no route in the API ---
   // Wired as the legacy dashboard calls them. Modules using these render an
   // "endpoint unavailable" notice rather than pretending the save worked.
@@ -798,7 +927,6 @@ export const endpoints = {
     entityPages: (slug) => `${ADMIN}/gcr/entity-pages/${seg(slug)}`,
     pageAssignments: (slug) => `${ADMIN}/gcr/page-assignments/${seg(slug)}`,
     businessData: (slug) => `${ADMIN}/gcr/business-data/${seg(slug)}`,
-    messaging: (slug) => `${ADMIN}/gcr/messaging/${seg(slug)}`,
     grokChat: () => `${ADMIN}/gcr/grok-chat`,
     autoActivateTop5: () => `${ADMIN}/gcr/auto-activate-top5`,
     dailyRotationOptions: (slug) => `${ADMIN}/daily-rotation/options/${seg(slug)}`,
