@@ -14,6 +14,10 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { EntityPicker } from '../../components/EntityPicker.jsx';
 import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
+import { NotSetUp } from '../../components/NotSetUp.jsx';
+import { isTableMissing } from '../../config/missingTables.js';
+
+const INTEGRATIONS_MISSING = isTableMissing('integrations');
 import { columns, formatNumber } from '../../lib/fields.jsx';
 
 const TILES = [
@@ -38,7 +42,9 @@ export default function BookingOverview() {
 
   const integrationsQuery = useAsync(
     async () =>
-      unwrapList(await api.get(endpoints.bookingPlatform.integrations()), ['integrations']),
+      INTEGRATIONS_MISSING
+        ? []
+        : unwrapList(await api.get(endpoints.bookingPlatform.integrations()), ['integrations']),
     [],
     { initialData: [] },
   );
@@ -116,11 +122,12 @@ export default function BookingOverview() {
           subtitle="What each business is wired to."
           actions={<Button size="sm" onClick={integrationsQuery.reload}>Reload</Button>}
         >
-          {integrationsQuery.loading && <LoadingBlock />}
+          {INTEGRATIONS_MISSING && <NotSetUp table="integrations" />}
+          {!INTEGRATIONS_MISSING && integrationsQuery.loading && <LoadingBlock />}
           {integrationsQuery.error && (
             <ErrorState error={integrationsQuery.error} onRetry={integrationsQuery.reload} />
           )}
-          {!integrationsQuery.loading && !integrationsQuery.error && integrations.length === 0 && (
+          {!INTEGRATIONS_MISSING && !integrationsQuery.loading && !integrationsQuery.error && integrations.length === 0 && (
             <EmptyState
               icon="🔌"
               title="No integrations connected"

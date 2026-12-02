@@ -16,6 +16,10 @@ import { useToast } from '../../ui/Toast.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
+import { NotSetUp } from '../../components/NotSetUp.jsx';
+import { isTableMissing } from '../../config/missingTables.js';
+
+const INTEGRATIONS_MISSING = isTableMissing('integrations');
 import { columns } from '../../lib/fields.jsx';
 import './Integrations.css';
 
@@ -57,7 +61,9 @@ export default function Integrations() {
   // "what is this business using?" per business rather than per router.
   const connectedQuery = useAsync(
     async () =>
-      unwrapList(await api.get(endpoints.bookingPlatform.integrations()), ['integrations']),
+      INTEGRATIONS_MISSING
+        ? []
+        : unwrapList(await api.get(endpoints.bookingPlatform.integrations()), ['integrations']),
     [],
     { initialData: [] },
   );
@@ -115,13 +121,14 @@ export default function Integrations() {
       <div className="grid-auto" style={{ marginBottom: 'var(--space-5)' }}>
         <Stat
           label="Businesses connected"
-          value={connectedQuery.loading ? '…' : connected.length}
+          value={INTEGRATIONS_MISSING ? '—' : connectedQuery.loading ? '…' : connected.length}
+          hint={INTEGRATIONS_MISSING ? 'Not set up yet' : undefined}
           tone="primary"
         />
         {Object.entries(byProvider).map(([provider, count]) => (
           <Stat key={provider} label={provider} value={count} tone="success" />
         ))}
-        {!connectedQuery.loading && connected.length === 0 && (
+        {!INTEGRATIONS_MISSING && !connectedQuery.loading && connected.length === 0 && (
           <Stat label="Providers in use" value={0} hint="Nothing connected yet" />
         )}
       </div>
@@ -132,11 +139,12 @@ export default function Integrations() {
         actions={<Button size="sm" onClick={connectedQuery.reload}>Reload</Button>}
       >
         <div style={{ padding: 'var(--space-4) var(--space-5)' }}>
-          {connectedQuery.loading && <LoadingBlock />}
+          {INTEGRATIONS_MISSING && <NotSetUp table="integrations" />}
+          {!INTEGRATIONS_MISSING && connectedQuery.loading && <LoadingBlock />}
           {connectedQuery.error && (
             <ErrorState error={connectedQuery.error} onRetry={connectedQuery.reload} />
           )}
-          {!connectedQuery.loading && !connectedQuery.error && connected.length === 0 && (
+          {!INTEGRATIONS_MISSING && !connectedQuery.loading && !connectedQuery.error && connected.length === 0 && (
             <EmptyState
               icon="🔌"
               title="No provider connections"

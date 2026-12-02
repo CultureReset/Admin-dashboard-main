@@ -23,8 +23,29 @@ import { EntityPicker, useEntities } from '../../components/EntityPicker.jsx';
 import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { columns, formatDateTime } from '../../lib/fields.jsx';
+import { NotSetUp } from '../../components/NotSetUp.jsx';
+import { isTableMissing } from '../../config/missingTables.js';
+
+const NOT_SET_UP = isTableMissing('update_links');
 
 export default function DailyUpdateLinks() {
+  if (NOT_SET_UP) {
+    return (
+      <>
+        <PageHeader
+          title="Daily SMS links"
+          description="One-time links owners use to post today's menu and specials from their phone."
+        />
+        <Card>
+          <NotSetUp table="update_links" />
+        </Card>
+      </>
+    );
+  }
+  return <DailyUpdateLinksScreen />;
+}
+
+function DailyUpdateLinksScreen() {
   const toast = useToast();
   const { entities } = useEntities();
   const [slug, setSlug] = useState(null);
