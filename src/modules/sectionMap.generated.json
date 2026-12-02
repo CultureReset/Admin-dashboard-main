@@ -60,6 +60,7 @@
       "menu.editorData"
     ],
     "gcr-businesses": [
+      "businessInvites.bulk",
       "entities.create",
       "entities.list",
       "entities.remove",
