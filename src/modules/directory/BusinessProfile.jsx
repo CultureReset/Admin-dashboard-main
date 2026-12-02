@@ -537,11 +537,15 @@ function AnalyticsPane({ query, name }) {
 
 /* ── the screen ──────────────────────────────────────────────────────────── */
 
+/** Rows rendered at a time in the picker; "Show more" adds another page. */
+const PICKER_PAGE = 400;
+
 export default function BusinessProfile() {
   const { slug: slugParam } = useParams();
   const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
+  const [pickerShown, setPickerShown] = useState(PICKER_PAGE);
   const [active, setActive] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -679,25 +683,48 @@ export default function BusinessProfile() {
           </p>
         </Notice>
         <div style={{ height: 'var(--space-4)' }} />
-        <Card title={`${filtered.length} businesses`}>
-          <SearchInput value={search} onChange={setSearch} placeholder="Search name, slug or city…" />
+        <Card
+          title={search ? `${filtered.length} of ${businesses.length} businesses` : `${businesses.length} businesses`}
+          subtitle="The full directory is loaded. Search by name, slug or city, or use Show more."
+        >
+          <SearchInput
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setPickerShown(PICKER_PAGE);
+            }}
+            placeholder="Search name, slug or city…"
+          />
           <div style={{ height: 'var(--space-3)' }} />
           {list.loading && <LoadingBlock label="Loading businesses…" />}
           {list.error && <ErrorState error={list.error} onRetry={list.reload} context="business list" />}
           {!list.loading && !list.error && (
             <ul className="bp__picker">
-              {filtered.slice(0, 400).map((b) => (
+              {filtered.slice(0, pickerShown).map((b) => (
                 <li key={b.slug}>
                   <button type="button" onClick={() => navigate(`/directory/profile/${b.slug}`)}>
                     <span className="bp__picker-name">{b.name || b.slug}</span>
                     <span className="bp__picker-meta">
-                      {b.entity_type || '—'}{b.city ? ` · ${b.city}` : ''}
+                      {b.entity_subtype || '—'}{b.city ? ` · ${b.city}` : ''}{b.is_active === false ? ' · inactive' : ''}
                     </span>
                     <code className="bp__picker-slug">{b.slug}</code>
                   </button>
                 </li>
               ))}
             </ul>
+          )}
+          {!list.loading && !list.error && filtered.length > pickerShown && (
+            <div className="row-wrap" style={{ marginTop: 'var(--space-3)', alignItems: 'center' }}>
+              <span className="muted">
+                Showing {pickerShown} of {filtered.length}.
+              </span>
+              <Button size="sm" onClick={() => setPickerShown((n) => n + PICKER_PAGE)}>
+                Show {Math.min(PICKER_PAGE, filtered.length - pickerShown)} more
+              </Button>
+              <Button size="sm" onClick={() => setPickerShown(filtered.length)}>
+                Show all
+              </Button>
+            </div>
           )}
         </Card>
       </div>
