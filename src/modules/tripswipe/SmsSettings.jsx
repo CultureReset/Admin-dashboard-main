@@ -1,8 +1,9 @@
 /**
- * SMS provider settings.
+ * SMS provider settings, stored as platform_settings[sms_config].
  *
- * /api/admin/sms-config is called by the legacy dashboard but is not in
- * gcr-api-clean, so this reports the gap.
+ * The public site reads three popup fields (popup_enabled, popup_trigger,
+ * popup_value) and from_number through GET /api/gcr/site-config
+ * (gcr-api-clean #139, read by gcr-unified #61). The rest is recorded only.
  *
  * Sending works today through /api/sms/send and the blast routes, which read
  * their provider credentials from the API's environment.
@@ -24,7 +25,36 @@ const schema = {
         }),
         fields.bool('enabled', 'Sending enabled'),
         fields.text('sender_id', 'Sender ID', { placeholder: 'Shown as the sender' }),
-        fields.tel('from_number', 'From number'),
+        fields.tel('from_number', 'From number', {
+          help: 'Also the "text us to sign up" number on the public site once the public site reads it. Leave blank to keep the built-in number.',
+        }),
+      ],
+    },
+    {
+      title: 'Sign-up popup on the public Swipe page',
+      fields: [
+        // Defaults match what the public page does today with no setting at
+        // all (popup on; guests see it after the 15-card deck, signed-in
+        // visitors after 5 minutes), so the first save changes nothing.
+        fields.bool('popup_enabled', 'Show the sign-up popup', { defaultValue: true }),
+        fields.select(
+          'popup_trigger',
+          'Show it after',
+          [
+            { value: 'time', label: 'Minutes on the page' },
+            { value: 'swipes', label: 'Number of swipes' },
+          ],
+          {
+            defaultValue: 'time',
+            help: 'Guests always see it after finishing the free deck, whichever you pick.',
+          },
+        ),
+        fields.number('popup_value', 'How many (minutes or swipes)', {
+          min: 1,
+          step: 1,
+          defaultValue: 5,
+          help: 'Whole number. Used as minutes when the trigger is "Minutes", otherwise as swipes.',
+        }),
       ],
     },
     {
