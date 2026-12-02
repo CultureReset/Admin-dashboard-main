@@ -568,8 +568,7 @@
       "tripswipe.promoCards"
     ],
     "tripswipe-points": [
-      "settings.get",
-      "settingsKeys.pointsConfig"
+      "tripswipe.pointsConfig"
     ],
     "tripswipe-sms-qr": [
       "sms.qrCode",

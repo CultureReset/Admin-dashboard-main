@@ -442,6 +442,8 @@ export const endpoints = {
     buttonConfig: () => `${ADMIN}/trip-swipe-button`,
     /** Tourist-facing concierge. `as_tourist` impersonates a user. */
     conciergeChat: () => '/api/tourist/ai-chat',
+    /** The `public.points_config` row (id=1) the tourist points API reads. Admin only. */
+    pointsConfig: () => '/api/tourist/points-config',
   },
 
   tourists: {
