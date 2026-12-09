@@ -5,7 +5,7 @@
  * POST /api/update/send-sms     text that link to the owner
  * GET  /api/update/today        every link minted today, and whether it was used
  *
- * Both POSTs key the link on the entity's numeric `entity_id` (not its slug),
+ * Both POSTs key the link on the business slug (`entity_slug`),
  * and send-sms needs an explicit `phone` — the entity list carries no phone
  * number to fall back on. send-sms answers 200 `{ success: false }` when
  * Twilio is not configured, so that case is checked rather than toasted as sent.
@@ -46,15 +46,11 @@ export default function DailyUpdateLinks() {
       toast.warning('Pick a business first.');
       return;
     }
-    if (!entity?.id) {
-      toast.warning('That business has no entity id to key the link on.');
-      return;
-    }
     setBusy(true);
     setGenerated(null);
     try {
       const response = await api.post(endpoints.updateLinks.generate(), {
-        entity_id: entity.id,
+        entity_slug: entity.slug,
         biz_name: entity.name,
       });
       setGenerated(response);
@@ -75,14 +71,10 @@ export default function DailyUpdateLinks() {
       toast.warning('Enter the owner’s mobile number to text the link to.');
       return;
     }
-    if (!entity?.id) {
-      toast.warning('That business has no entity id to key the link on.');
-      return;
-    }
     setBusy(true);
     try {
       const response = await api.post(endpoints.updateLinks.sendSms(), {
-        entity_id: entity.id,
+        entity_slug: entity.slug,
         biz_name: entity.name,
         phone: phone.trim(),
       });
