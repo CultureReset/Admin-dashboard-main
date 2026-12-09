@@ -26,7 +26,6 @@ import './Integrations.css';
 const INTEGRATIONS = [
   { id: 'stripe', name: 'Stripe', purpose: 'Payments and Connect payouts', probe: '/api/stripe/config' },
   { id: 'square', name: 'Square', purpose: 'In-person payments', probe: '/api/square/status' },
-  { id: 'fareharbor', name: 'FareHarbor', purpose: 'Activity booking sync', probe: '/api/integrations/fareharbor/status' },
   { id: 'sms', name: 'SMS', purpose: 'Outbound text messaging', probe: '/api/sms/qr-codes' },
   // Probe ai-config, not /api/ai-provider — the latter is POST /call only, so
   // a GET would report "not mounted" for a router that is in fact mounted.
@@ -52,9 +51,10 @@ export default function Integrations() {
   const [statuses, setStatuses] = useState({});
   const [probing, setProbing] = useState(false);
 
-  // Which businesses have actually connected something. FareHarbor writes to
-  // the shared `integrations` table via routes/fareharbor.js, so this answers
-  // "what is this business using?" per business rather than per router.
+  // Which businesses have actually connected something. Every outside platform
+  // (FareHarbor, Peek, a calendar, ...) is one row in the universal
+  // source_connections table, so this answers "what is this business using?"
+  // per business rather than per router.
   const connectedQuery = useAsync(
     async () =>
       unwrapList(await api.get(endpoints.bookingPlatform.integrations()), ['integrations']),
