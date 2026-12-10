@@ -68,6 +68,12 @@ function TrafficPanel({ traffic }) {
         <Card title="Browsers">
           {traffic.browsers?.length ? <BreakdownBars items={traffic.browsers} /> : <EmptyState title="None" />}
         </Card>
+        <Card title="What people search for" subtitle="first page of results">
+          {traffic.search_terms?.length ? <BreakdownBars items={traffic.search_terms} limit={12} /> : <EmptyState title="No searches recorded yet" description="Recorded from the day the API update ships." />}
+        </Card>
+        <Card title="Searches with no results" subtitle="what you don't have yet">
+          {traffic.searches_without_results?.length ? <BreakdownBars items={traffic.searches_without_results} limit={12} /> : <EmptyState title="None recorded" />}
+        </Card>
         <Card title="Operating systems">
           {traffic.os?.length ? <BreakdownBars items={traffic.os} /> : <EmptyState title="None" />}
         </Card>
