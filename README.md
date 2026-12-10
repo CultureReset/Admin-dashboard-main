@@ -113,6 +113,8 @@ Against a local API: `VITE_DEV_API_PROXY=http://localhost:3000 VITE_API_BASE_URL
 - Dev: `PAPERCLIP_DEV_SERVER`
 - At runtime, a deployment can override any of these by setting `window.__ADMIN_CONFIG__` before the bundle loads.
 
+**Browser QA (2026-12-10):** all sections were opened in a real browser at three widths with no failed calls. Create, edit and delete were checked on menu builder, QR codes, offerings, bookings, promos, coupons, events, artists, specials, ads, rails, AR hunts and calendar feeds. A new Tracking group (13 read-only screens over `/api/admin/tracking/*`) matches the API row for row. Fixes: forms now enforce min, max, url and email; table rows open by keyboard; offering and booking forms no longer wipe typed values; bulk events validates dates; the Tracking health screen shows real statuses. Open: the four NEXT GENT screens need Paperclip connected; the AI index and reindex are placeholders; `/api/admin/page-modules` needs the page-modules SQL.
+
 **Verified here (2026-12-10):**
 - `npm ci` and `vite build` succeed.
 - `oxlint src` gives 1 warning: a GET with `body` in `src/api/paperclip.js`.
