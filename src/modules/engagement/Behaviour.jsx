@@ -142,7 +142,8 @@ export default function Behaviour() {
           <div className="an__stats">
             <Stat label="Profile views" value={totals.page_views ?? 0} hint={`last ${d.window_days} days`} />
             <Stat label="Businesses viewed" value={totals.businesses_viewed ?? 0} />
-            <Stat label="Outbound clicks" value={totals.clicks ?? 0} hint={`${totals.clicks_converted ?? 0} converted`} />
+            <Stat label="Outbound clicks" value={totals.clicks ?? 0} hint={`${totals.clicks_converted ?? 0} led to a reservation`} />
+            <Stat label="Reservation requests" value={totals.conversions ?? 0} hint="confirmed conversions" />
             <Stat label="Swipes" value={totals.swipes ?? 0} hint={`${totals.swipes_right ?? 0} right`} />
             <Stat label="Saves" value={totals.saves ?? 0} />
             <Stat label="Identified visitors" value={totals.identified_visitors ?? 0} hint="signed-in only" />
