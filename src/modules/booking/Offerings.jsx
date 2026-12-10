@@ -75,10 +75,10 @@ const offeringSchema = {
 
 const priceSchema = [
   fields.text('label', 'Label', { required: true, span: 2, placeholder: 'Adult, Child, Off-peak' }),
-  fields.money('amount', 'Amount', { required: true }),
+  fields.money('price', 'Price', { required: true }),
   fields.select('unit', 'Per', OFFERING_UNITS),
-  fields.number('min_qty', 'Minimum qty', { min: 0, step: 1 }),
-  fields.number('max_qty', 'Maximum qty', { min: 0, step: 1 }),
+  fields.number('age_min', 'Min age', { min: 0, step: 1 }),
+  fields.number('age_max', 'Max age', { min: 0, step: 1 }),
   fields.sortOrder(),
 ];
 
@@ -88,7 +88,7 @@ export default function Offerings() {
   const [pricesFor, setPricesFor] = useState(null);
 
   const query = useMemo(
-    () => ({ slug: slug || undefined, kind: kind || undefined, limit: 500 }),
+    () => ({ slug: slug || undefined, kind: kind || undefined, limit: 20000 }),
     [slug, kind],
   );
 
@@ -330,7 +330,7 @@ function PriceList({ offering, confirm }) {
     // Blank numbers are omitted so the column defaults apply (a null sort_order
     // or min_qty can violate a NOT NULL default).
     const body = { ...values };
-    for (const key of ['sort_order', 'min_qty', 'max_qty']) {
+    for (const key of ['sort_order', 'age_min', 'age_max']) {
       if (body[key] == null || body[key] === '') delete body[key];
     }
     if (editing.id) await api.put(endpoints.bookingPlatform.offeringPrice(editing.id), body);
@@ -374,14 +374,14 @@ function PriceList({ offering, confirm }) {
                 <div className="sec-editor__itemdesc mono">
                   {[
                     price.unit && `per ${price.unit}`,
-                    price.min_qty != null && `min ${price.min_qty}`,
-                    price.max_qty != null && `max ${price.max_qty}`,
+                    price.age_min != null && `ages ${price.age_min}+`,
+                    price.age_max != null && `up to ${price.age_max}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
               </div>
-              <div className="sec-editor__price">{formatMoney(price.amount)}</div>
+              <div className="sec-editor__price">{formatMoney(price.price ?? price.amount)}</div>
               <div className="row" style={{ gap: 6 }}>
                 <Button size="sm" onClick={() => setEditing(price)}>Edit</Button>
                 <Button size="sm" variant="danger" onClick={() => remove(price)}>Delete</Button>

@@ -196,7 +196,7 @@ export default function Calendar() {
               {
                 key: 'note',
                 header: 'Note',
-                render: (row) => row.note || <span className="faint">—</span>,
+                render: (row) => row.title || row.note || <span className="faint">—</span>,
               },
               {
                 key: '__actions',
