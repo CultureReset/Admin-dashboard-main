@@ -21,8 +21,11 @@ import { columns, fields } from '../../lib/fields.jsx';
 // The API speaks its own client shape (routes/ar-hunts.js toClientShape):
 // GET returns, and POST / PATCH accept, camelCase fields — brandName,
 // imageData, latitude, longitude, reward, points, maxCaptures, startsAt,
-// endsAt, active, captureRadiusMeters (5–500 m). POST requires brandName and
-// both coordinates.
+// endsAt, active. POST requires brandName and both coordinates.
+//
+// captureRadiusMeters is deliberately NOT offered: the live ar_hunts table has
+// no capture_radius_meters column, so the API's insert (which always names it)
+// fails with a 500 and any PATCH that carries it fails too.
 const schema = {
   groups: [
     {
@@ -39,12 +42,6 @@ const schema = {
       fields: [
         fields.number('latitude', 'Latitude', { step: 'any', required: true }),
         fields.number('longitude', 'Longitude', { step: 'any', required: true }),
-        fields.number('captureRadiusMeters', 'Capture radius (metres)', {
-          min: 5,
-          max: 500,
-          step: 1,
-          help: 'Between 5 and 500. Leave blank for the default.',
-        }),
       ],
     },
     {
@@ -73,7 +70,7 @@ export default function ArHunts() {
     <>
       <CrudSection
         title="AR hunts"
-        description="Location-based scavenger hunts and the rewards they hand out."
+        description="Location-based scavenger hunts and the rewards they hand out. Creating a hunt currently fails on the API (ar_hunts has no capture_radius_meters column); toggling and editing existing hunts works."
         resource={arHuntsResource}
         labelFor={(row) => row.brandName}
         createLabel="Add hunt"
