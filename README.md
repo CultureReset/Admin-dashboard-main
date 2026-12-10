@@ -1,6 +1,6 @@
 # Admin-dashboard-main
 
-**What it is:** the CyberCheck / Gulf Coast Radar operator console. It is a React 19 + Vite single-page app with 104 sections, all declared in one registry file.
+**What it is:** the CyberCheck / Gulf Coast Radar operator console. It is a React 19 + Vite single-page app with 106 sections, all declared in one registry file.
 **What it does:** an admin signs in against the `gcr-api-clean` API. They can then see and edit every business on the platform, including directory listings, menus and QR codes, booking, content, Trip Swipe, automations, the App Store and the Ghost box fleet. A few NEXT GENT screens talk to Paperclip through an admin-gated proxy.
 **Status:** working as a front end. It builds, lints and deploys to Vercel. By the repo's own `HANDOFF.md`, though, no screen has been verified against the real production database, and two sections (Listing Data, Find a Match) are known to be built on the wrong schema.
 
@@ -111,11 +111,13 @@ Against a local API: `VITE_DEV_API_PROXY=http://localhost:3000 VITE_API_BASE_URL
 - Dev: `PAPERCLIP_DEV_SERVER`
 - At runtime, a deployment can override any of these by setting `window.__ADMIN_CONFIG__` before the bundle loads.
 
-**Verified here (2026-12-07):**
+**Verified here (2026-12-10):**
 - `npm ci` and `vite build` succeed.
 - `oxlint src` gives 1 warning: a GET with `body` in `src/api/paperclip.js`.
 - `scripts/test-form-values.mjs` passes.
-- The endpoint audit was not run, because it needs a gcr-api-clean checkout.
+- `npm run verify` passes end to end (lint, endpoint audit, section map, build). With `gcr-api-clean` checked out next to this repo, the audit reports 10 known-missing endpoints (declared and surfaced in the UI) and 0 unexpected. The section map covers 106 sections.
+- Not verified: any screen against the live database. The live database has 1 operator login (`platform_admins`) and 1 owner login; sign-in has not been walked end to end in production.
+- Two Vercel projects, `admin-dashboard-main` and `admin-dash`, both exist on the account; check which one serves the operator domain.
 
 ## Last month
 
