@@ -55,6 +55,7 @@ export default function DailyUpdateLinks() {
       });
       setGenerated(response);
       toast.success('Link generated.');
+      todayQuery.reload().catch(() => {});
     } catch (err) {
       toast.error(err);
     } finally {

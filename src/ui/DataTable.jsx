@@ -195,6 +195,8 @@ export function DataTable({
                     key={key}
                     className={onRowClick ? 'is-clickable' : ''}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={onRowClick ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(row) } } : undefined}
                   >
                     {columns.map((column) => (
                       <td

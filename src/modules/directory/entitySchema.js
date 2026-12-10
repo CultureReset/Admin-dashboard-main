@@ -138,8 +138,8 @@ export const entityInfoSchema = {
         fields.text('city', 'City'),
         fields.text('state', 'State'),
         fields.text('zip', 'ZIP'),
-        fields.number('latitude', 'Latitude', { step: 'any' }),
-        fields.number('longitude', 'Longitude', { step: 'any' }),
+        fields.number('latitude', 'Latitude', { step: 'any', min: -90, max: 90 }),
+        fields.number('longitude', 'Longitude', { step: 'any', min: -180, max: 180 }),
       ],
     },
     {

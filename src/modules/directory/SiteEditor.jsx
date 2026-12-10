@@ -48,7 +48,8 @@ const cardSchema = [
   fields.text('category', 'Category'),
   fields.image('image_url', 'Image URL'),
   fields.url('link_url', 'Link URL'),
-  fields.sortOrder(),
+  // category_cards.sort_order is NOT NULL; a blank field used to send null and the API answered 400.
+  { ...fields.sortOrder(), omitWhenEmpty: true, defaultValue: 0 },
   fields.bool('is_active', 'Active', { defaultValue: true }),
 ];
 

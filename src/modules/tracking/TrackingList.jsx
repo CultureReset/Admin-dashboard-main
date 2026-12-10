@@ -85,6 +85,9 @@ export function DateRange({ from, to, onFrom, onTo }) {
         <span>To</span>
         <input type="date" className="ui-input" value={to} min={from || undefined} onChange={(e) => onTo(e.target.value)} aria-label="To date" />
       </label>
+      {from && to && from > to && (
+        <span className="trk-range__warn" role="alert">“From” is after “To”, so nothing can match.</span>
+      )}
       {(from || to) && (
         <Button size="sm" variant="ghost" onClick={() => { onFrom(''); onTo(''); }}>Clear dates</Button>
       )}
@@ -143,11 +146,26 @@ export default function TrackingList({
       hideOn: i < 2 ? undefined : i < 4 ? 'narrow' : 'medium',
       render: (row) => {
         const text = cellText(k, row[k]);
-        return text ? <span className="trk-cell" title={text}>{text}</span> : <span className="faint">—</span>;
+        const time = isTimeKey(k, row[k]);
+        return text ? <span className={`trk-cell${time ? ' trk-cell--time' : ''}`} title={text}>{text}</span> : <span className="faint">—</span>;
       },
     }));
-    return [...shown, ...extraColumns];
-  }, [keys, extraColumns]);
+    // Rows are clickable, but a <tr> is not reachable by keyboard; this button is.
+    const openCol = {
+      key: '__open',
+      header: '',
+      align: 'right',
+      sortable: false,
+      searchable: false,
+      stopPropagation: true,
+      render: (row) => (
+        <Button size="sm" variant="ghost" onClick={() => (onOpen ? onOpen(row) : setOpen(row))} aria-label="Open details">
+          Details
+        </Button>
+      ),
+    };
+    return [...shown, ...extraColumns, openCol];
+  }, [keys, extraColumns, onOpen]);
 
   async function doExport() {
     setExporting(true);

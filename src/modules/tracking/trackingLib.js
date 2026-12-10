@@ -29,7 +29,7 @@ export function humanizeKey(key) {
 }
 
 const TIME_KEY = /(^|_)(at|time|date|seen|created|updated|sent|signed)(_|$)/i;
-const LEAD_KEYS = ['created_at', 'updated_at', 'sent_at', 'last_seen', 'newest_at', 'name', 'title', 'term', 'email', 'phone', 'status'];
+const LEAD_KEYS = ['created_at', 'updated_at', 'sent_at', 'last_seen', 'newest_at', 'name', 'title', 'term', 'email', 'phone', 'message', 'status'];
 const TAIL_KEYS = /(^id$|_id$|^uuid$|token|metadata|payload|raw)/i;
 
 /** Keys of the rows, in a readable order: time and name first, ids and blobs last. */

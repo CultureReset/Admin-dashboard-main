@@ -135,6 +135,21 @@ export function SchemaForm({
           continue;
         }
       }
+      const filled = value !== null && value !== undefined && value !== '';
+      if (filled && field.type === 'number') {
+        const n = Number(value);
+        if (Number.isFinite(n)) {
+          if (field.min != null && n < Number(field.min)) next[field.name] = `${field.label || field.name} must be at least ${field.min}`;
+          else if (field.max != null && n > Number(field.max)) next[field.name] = `${field.label || field.name} must be at most ${field.max}`;
+        }
+      }
+      if (filled && field.type === 'url' && !/^https?:\/\/\S+$/i.test(String(value))) {
+        next[field.name] = 'Must start with http:// or https://';
+      }
+      if (filled && field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value))) {
+        next[field.name] = 'Not a valid email address';
+      }
+      if (next[field.name]) continue;
       if (typeof field.validate === 'function') {
         const message = field.validate(value, values);
         if (message) next[field.name] = message;

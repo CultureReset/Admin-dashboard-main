@@ -82,6 +82,12 @@ const priceSchema = [
   fields.sortOrder(),
 ];
 
+function omitSlug(editing) {
+  if (editing.id) return editing;
+  const { entity_slug, ...rest } = editing; // eslint-disable-line no-unused-vars
+  return rest;
+}
+
 export default function Offerings() {
   const [slug, setSlug] = useState(null);
   const [kind, setKind] = useState('');
@@ -288,7 +294,10 @@ export default function Offerings() {
             )}
             <SchemaForm
               schema={offeringSchema}
-              initialValues={{ kind: 'service', unit: 'person', active: true, ...editing }}
+              // entity_slug is left out when creating: it changes when the Business picker
+              // above is used, and SchemaForm resets whenever initialValues change, which
+              // wiped everything typed before the business was chosen.
+              initialValues={{ kind: 'service', unit: 'person', active: true, ...omitSlug(editing) }}
               onSubmit={save}
               onCancel={() => setEditing(null)}
               submitLabel={editing.id ? 'Save offering' : 'Create offering'}

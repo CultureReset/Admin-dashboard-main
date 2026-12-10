@@ -143,7 +143,7 @@ export default function Calendar() {
         actions={
           <>
             <Button onClick={reload} disabled={loading}>Refresh</Button>
-            <Button variant="primary" disabled={!slug} onClick={() => setBlocking(true)}>
+            <Button variant="primary" disabled={!slug} title={slug ? undefined : 'Pick a business in the filter below first'} onClick={() => setBlocking(true)}>
               Block dates
             </Button>
           </>

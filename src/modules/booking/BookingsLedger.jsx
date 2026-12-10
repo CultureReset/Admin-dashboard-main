@@ -61,6 +61,12 @@ const bookingSchema = {
   ],
 };
 
+function omitSlug(editing) {
+  if (editing.id) return editing;
+  const { entity_slug, ...rest } = editing; // eslint-disable-line no-unused-vars
+  return rest;
+}
+
 export default function BookingsLedger() {
   const toast = useToast();
   const [slug, setSlug] = useState(null);
@@ -107,6 +113,10 @@ export default function BookingsLedger() {
   }, [bookings]);
 
   const save = async (values) => {
+    if (values.end_date && values.date && values.end_date < values.date) {
+      toast.warning('The end date is before the start date.');
+      return;
+    }
     if (editing.id) {
       await api.patch(endpoints.bookingPlatform.booking(editing.id), values);
     } else {
@@ -350,7 +360,9 @@ export default function BookingsLedger() {
             )}
             <SchemaForm
               schema={bookingSchema}
-              initialValues={{ status: 'pending', source: 'admin', ...editing }}
+              // entity_slug stays out while creating: picking a business changes it and
+              // SchemaForm resets on any initialValues change, wiping what was typed.
+              initialValues={{ status: 'pending', source: 'admin', ...omitSlug(editing) }}
               onSubmit={save}
               onCancel={() => setEditing(null)}
               submitLabel={editing.id ? 'Save booking' : 'Create booking'}

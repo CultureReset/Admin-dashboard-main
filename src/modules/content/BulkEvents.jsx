@@ -15,9 +15,10 @@ import { endpoints } from '../../api/endpoints.js';
 import { parseCsv, compactRow, toBoolean, readFileText } from '../../lib/csv.js';
 import { columns } from '../../lib/fields.jsx';
 
+const nextDate = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 const TEMPLATE = `event_name,description,event_date,start_time,end_time,artist_name,cover_charge,recurring
-Live Music Friday,Acoustic set on the deck,2026-08-14,19:00,22:00,The Sandbars,0,false
-Trivia Night,Teams of up to six,2026-08-18,19:30,21:30,,5,true`;
+Live Music Night,Acoustic set on the deck,${nextDate(7)},19:00,22:00,The Sandbars,0,false
+Trivia Night,Teams of up to six,${nextDate(11)},19:30,21:30,,5,true`;
 
 export default function BulkEvents() {
   const toast = useToast();
@@ -33,8 +34,18 @@ export default function BulkEvents() {
     if (!parsed) return { valid: [], invalid: [] };
     const valid = [];
     const invalid = [];
+    const dateOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+    const timeOk = (v) => /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(v);
     parsed.rows.forEach((row, index) => {
-      if (!row.event_name) invalid.push({ line: index + 2, problem: 'event_name is required' });
+      const line = index + 2;
+      const val = (key) => String(row[key] ?? '').trim();
+      let problem = null;
+      if (!val('event_name')) problem = 'event_name is required';
+      else if (val('event_date') && !dateOk(val('event_date'))) problem = `event_date "${val('event_date')}" must be YYYY-MM-DD`;
+      else if (val('start_time') && !timeOk(val('start_time'))) problem = `start_time "${val('start_time')}" must be HH:MM`;
+      else if (val('end_time') && !timeOk(val('end_time'))) problem = `end_time "${val('end_time')}" must be HH:MM`;
+      else if (val('cover_charge') && !Number.isFinite(Number(val('cover_charge')))) problem = `cover_charge "${val('cover_charge')}" is not a number`;
+      if (problem) invalid.push({ line, problem });
       else
         valid.push(
           compactRow({

@@ -75,7 +75,9 @@ export default function Businesses() {
 
   const tableColumns = [
     columns.thumb('hero_image_url'),
-    columns.primary('name', 'Business', 'slug'),
+    // columns.primary renders the slug under the name but searches only the name,
+    // so a search for a slug found nothing. `value` feeds search and sort.
+    { ...columns.primary('name', 'Business', 'slug'), value: (row) => `${row.name || ''} ${row.slug || ''}` },
     columns.text('entity_subtype', 'Subtype'),
     columns.text('city', 'City'),
     {
