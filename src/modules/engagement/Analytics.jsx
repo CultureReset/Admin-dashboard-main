@@ -10,7 +10,8 @@
  */
 
 import { useState } from 'react';
-import { Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader, Stat } from '../../ui/primitives.jsx';
+import { Link } from 'react-router-dom';
+import { Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { api } from '../../api/client.js';
@@ -22,7 +23,25 @@ const RANGES = [7, 14, 30, 90];
 export default function Analytics() {
   const [days, setDays] = useState(30);
 
-  const gcrQuery = useAsync(async () => api.get(endpoints.analytics.gcr()), [], { initialData: null });
+  const gcrQuery = useAsync(
+    async () => {
+      const data = await api.get(endpoints.analytics.gcr());
+      // top_entities rows nest the whole entity; flatten to what a person reads.
+      if (data && Array.isArray(data.top_entities)) {
+        return {
+          ...data,
+          top_entities: data.top_entities.map((r) => ({
+            business: r.name || r.slug || r.entity_id,
+            slug: r.slug,
+            views_this_month: r.count,
+          })),
+        };
+      }
+      return data;
+    },
+    [],
+    { initialData: null },
+  );
   const platformQuery = useAsync(
     async () => api.get(endpoints.analytics.platform(), { query: { days } }),
     [days],
@@ -57,6 +76,15 @@ export default function Analytics() {
           </>
         }
       />
+
+      <Notice tone="info" title="Counters, not sessions">
+        <p>
+          These are the daily view rollups and Trip Swipe totals. Per-business clicks, swipes, saves and
+          which trackers are actually feeding data are on <Link to="/engagement/behaviour">Behaviour</Link>;
+          an empty window means unrecorded, not zero.
+        </p>
+      </Notice>
+      <div style={{ height: 'var(--space-4)' }} />
 
       <div className="stack">
         <PayloadCard

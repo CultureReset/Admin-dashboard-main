@@ -176,6 +176,7 @@
       "businessInvites.coverage",
       "businessInvites.create",
       "businessInvites.list",
+      "entities.detail",
       "entities.list"
     ],
     "platform-text-dashboard": [
@@ -712,7 +713,9 @@
       "tourists.list"
     ],
     "users": [
-      "auth.users"
+      "auth.users",
+      "businessInvites.coverage",
+      "claims.list"
     ],
     "data": [
       "adminData.create",

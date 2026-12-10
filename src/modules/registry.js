@@ -1023,7 +1023,7 @@ const definitions = [
     icon: '👤',
     group: 'platform',
     path: '/platform/users',
-    description: 'Admin and owner accounts, and entity ownership links.',
+    description: 'Owner login coverage, platform admins, and the legacy users table.',
     load: () => import('./platform/Users.jsx'),
   },
   {
