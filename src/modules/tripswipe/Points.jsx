@@ -1,9 +1,7 @@
 /**
  * Points & rewards.
  *
- * The legacy dashboard read and wrote /api/tourist/points-config. That route
- * is not present in gcr-api-clean, so this screen shows the fields it expects
- * and reports the missing route rather than pretending to save.
+ * Backed by the generic settings route: GET/PUT /api/admin/settings/points_config
  */
 
 import { PageHeader } from '../../ui/primitives.jsx';
@@ -51,7 +49,7 @@ export default function Points() {
       />
       <ConfigCard
         title="Points configuration"
-        subtitle="Read from and written to /api/tourist/points-config."
+        subtitle="Stored under the points_config key (GET/PUT /api/admin/settings/points_config)."
         schema={schema}
         getPath={() => endpoints.settings.get(endpoints.settingsKeys.pointsConfig)}
         responseKeys={['value']}
