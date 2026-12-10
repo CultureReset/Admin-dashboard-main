@@ -1,8 +1,8 @@
 # Admin-dashboard-main
 
-**What it is:** the CyberCheck / Gulf Coast Radar operator console. It is a React 19 + Vite single-page app with 104 sections, all declared in one registry file.
+**What it is:** the CyberCheck / Gulf Coast Radar operator console. It is a React 19 + Vite single-page app with 105 sections, all declared in one registry file.
 **What it does:** an admin signs in against the `gcr-api-clean` API. They can then see and edit every business on the platform, including directory listings, menus and QR codes, booking, content, Trip Swipe, automations, the App Store and the Ghost box fleet. A few NEXT GENT screens talk to Paperclip through an admin-gated proxy.
-**Status:** working as a front end. It builds, lints and deploys to Vercel. By the repo's own `HANDOFF.md`, though, no screen has been verified against the real production database, and two sections (Listing Data, Find a Match) are known to be built on the wrong schema.
+**Status:** working as a front end, and changing daily. Two PRs (#45, #46) were merged into `main` on 2026-12-10; a branch with 7 more commits is still unmerged (see "Changes on 2026-12-09 and 12-10"). It builds, lints and deploys to Vercel. By the repo's own `HANDOFF.md`, though, no screen has been verified against the real production database, and two sections (Listing Data, Find a Match) are known to be built on the wrong schema.
 
 Production: `https://admin-dashboard-main.vercel.app`. The screen a business owner signs in to is a separate app, `Dashboards-users-`.
 
@@ -25,7 +25,7 @@ In A NEXT GENT this is the **operator / admin surface** for CyberCheck (the priv
    - Login is `POST /api/admin/login`. The token is kept in `localStorage` under `VITE_AUTH_TOKEN_KEY`.
    - `EntityProvider` (`src/components/EntityPicker.jsx`) loads the business directory once, and every per-business screen reads the selection from it.
 2. **`src/modules/registry.js`** lists every section with its id, label, group, path, lazy `load()`, description, `hidden` and `status`. The sidebar, the router and the Overview/Sections index are all generated from it.
-   - Count: 104 sections in 12 groups. Group sizes: nextgent 4, home 2, menu 7, directory 9, booking 17, content 11, ai 4, engagement 7, tripswipe 18, automation 4, appstore 6, platform 15.
+   - Count: about 105 sections in 12 groups (the 12-10 Moderation screen made it one more than the figures below, which were counted before it). Earlier group sizes: nextgent 4, home 2, menu 7, directory 9, booking 17, content 11, ai 4, engagement 7, tripswipe 18, automation 4, appstore 6, platform 15.
    - 9 are `status: 'partial'` and 6 are `hidden`.
 3. **`src/api/endpoints.js`** (939 lines) holds every gcr-api-clean path as a function. **`src/api/client.js`** wraps `fetch`:
    - It adds the Bearer token, encodes JSON and enforces the timeout.
@@ -102,7 +102,7 @@ Against a local API: `VITE_DEV_API_PROXY=http://localhost:3000 VITE_API_BASE_URL
 
 **Deploy.** Vercel uses `vercel.json`:
 - the framework is vite and the build is `npm run build`, output `dist/`;
-- the SPA rewrite skips `assets/`, `api/` and `node/`;
+- the SPA rewrite skips `assets/` and `api/` only (the `node/` exclusion went with the Tailscale rewrite on 2026-12-10);
 - hashed assets are cached for 1 year, and `index.html` is not cached.
 
 **Config: names only.**
@@ -116,6 +116,19 @@ Against a local API: `VITE_DEV_API_PROXY=http://localhost:3000 VITE_API_BASE_URL
 - `oxlint src` gives 1 warning: a GET with `body` in `src/api/paperclip.js`.
 - `scripts/test-form-values.mjs` passes.
 - The endpoint audit was not run, because it needs a gcr-api-clean checkout.
+
+## Changes on 2026-12-09 and 12-10
+
+Merged into `main` by the owner account (CultureReset); commit authors are Claude sessions. No files were deleted.
+
+| PR | What it did | Files |
+| --- | --- | --- |
+| #45 | Behaviour analytics (traffic panel, search terms and empty searches, reservation conversions), SEO audit checks descriptions, business profile loads counts first and fetches section rows when opened, stale screens fixed (leads columns, site editor notice, messaging thread view) | 13 |
+| #46 | New Trip Swipe > Moderation screen, behaviour screens from #45, removal of the `/node` rewrites in `vercel.json` (see below), README note | 16 |
+
+Behaviour change to know about: `vercel.json` used to forward `/node`, `/node/` and `/node/*` on the admin site to a personal Tailscale address. Those three rewrites were removed, so `/node` on the admin site now falls through to the app's normal page instead of that host. If anything still relied on that link, it stops working; reverting `d6d1a0ad` only for `vercel.json` would restore it.
+
+Not merged yet: branch `claude/amazing-shannon-y4u3gl` is 7 commits ahead of `main` (65 files): Page modules admin screen, audit fixes for directory, content, menu, booking and Trip Swipe, a lighter sign-in check in the shell, default public site URL `gulfcoastradar.com` for Sales Pages links, and counting "new" claims as pending. None of it is live until merged. It pairs with the page-builder API merged into gcr-api-clean (#162).
 
 ## Last month
 
