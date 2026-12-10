@@ -83,7 +83,7 @@ export default function Connections() {
           fields: [
             fields.text('tool_id', 'Tool ID', {
               required: true,
-              help: 'Stable identifier, e.g. google-calendar.',
+              help: 'Stable identifier, e.g. google-calendar. Cannot be changed once saved.',
               validate: (v) =>
                 v && !/^[a-z0-9_-]+$/.test(v) ? 'Lowercase letters, numbers, hyphens' : null,
             }),
@@ -96,10 +96,10 @@ export default function Connections() {
         },
         {
           title: 'Composio',
-          description: 'Without an integration id, a business cannot connect this tool.',
+          description: 'Without an auth config id, a business cannot connect this tool.',
           fields: [
             fields.text('composio_app', 'Composio app key', { placeholder: 'googlecalendar' }),
-            fields.text('integration_id', 'Composio integration id', { span: 2 }),
+            fields.text('auth_config_id', 'Composio auth config id', { span: 2 }),
             fields.text('auth_scheme', 'Auth scheme', { placeholder: 'OAUTH2' }),
           ],
         },
@@ -376,13 +376,13 @@ export default function Connections() {
                   },
                   columns.text('cat', 'Category'),
                   {
-                    key: 'integration_id',
+                    key: 'auth_config_id',
                     header: 'Composio',
                     render: (row) =>
-                      row.integration_id ? (
+                      row.auth_config_id ? (
                         <Badge tone="success">linked</Badge>
                       ) : (
-                        <Badge tone="warning">no integration id</Badge>
+                        <Badge tone="warning">no auth config</Badge>
                       ),
                   },
                   columns.number('sort_order', 'Order'),
@@ -464,7 +464,7 @@ export default function Connections() {
                             {already.status}
                           </Badge>
                         )}
-                        {!tool.integration_id && <Badge tone="warning">no integration id</Badge>}
+                        {!tool.auth_config_id && <Badge tone="warning">no auth config</Badge>}
                       </div>
                       <div className="sec-editor__itemdesc">{tool.description}</div>
                     </div>
@@ -472,7 +472,7 @@ export default function Connections() {
                       size="sm"
                       variant="primary"
                       loading={busy === tool.tool_id}
-                      disabled={!tool.integration_id || already?.status === 'connected'}
+                      disabled={!tool.auth_config_id || already?.status === 'connected'}
                       onClick={() => connect(tool.tool_id)}
                     >
                       {already?.status === 'connected' ? 'Connected' : 'Connect'}

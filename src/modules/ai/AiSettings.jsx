@@ -1,7 +1,7 @@
 /**
  * AI settings.
  *
- * GET  /api/ai-provider                          provider registry
+ * GET  /api/admin/ai-config                      provider registry (`providers`)
  * POST /api/admin/gcr/backfill-photo-analysis    batch photo analysis
  * GET  /api/admin/repair-photos/status
  * POST /api/admin/repair-photos
@@ -21,6 +21,7 @@ export default function AiSettings() {
   const [backfilling, setBackfilling] = useState(false);
   const [backfillResult, setBackfillResult] = useState(null);
   const [repairing, setRepairing] = useState(false);
+  const [repairResult, setRepairResult] = useState(null);
   const [rehostSlug, setRehostSlug] = useState(null);
   const [rehostUrls, setRehostUrls] = useState('');
   const [rehosting, setRehosting] = useState(false);
@@ -62,15 +63,24 @@ export default function AiSettings() {
     }
   };
 
-  const runRepair = async () => {
+  /**
+   * POST /repair-photos processes a small batch (8 businesses) and returns a
+   * cursor. A row that cannot be repaired stays a candidate, so without the
+   * cursor every run would re-read the same first businesses and never move on.
+   */
+  const runRepair = async (fresh = false) => {
     setRepairing(true);
     try {
-      const response = await api.post(endpoints.photos.repair());
+      const after = !fresh && repairResult && !repairResult.done ? repairResult.next_after_slug : null;
+      const response = await api.post(endpoints.photos.repair(), after ? { after_slug: after } : {});
+      setRepairResult(response);
       toast.success(
-        typeof response === 'object' ? JSON.stringify(response).slice(0, 160) : 'Repair started.',
+        `${response?.photos_repaired ?? 0} repaired, ${response?.unrecoverable_rows_deleted ?? 0} removed${
+          response?.done ? ' — finished.' : `, ${response?.candidate_entities_remaining ?? '?'} businesses left.`
+        }`,
         'Photo repair',
       );
-      await repairQuery.reload();
+      await repairQuery.reload().catch(() => {});
     } catch (err) {
       toast.error(err);
     } finally {
@@ -93,11 +103,17 @@ export default function AiSettings() {
         entity_slug: rehostSlug,
         urls,
       });
-      toast.success(
-        `${response?.stored ?? 0} stored, ${response?.failed ?? 0} failed of ${response?.requested ?? urls.length}.`,
-        'Rehost complete',
-      );
-      setRehostUrls('');
+      const message = `${response?.stored ?? 0} stored, ${response?.failed ?? 0} failed of ${response?.requested ?? urls.length}.`;
+      const firstFailure = (response?.results || []).find((r) => !r.ok);
+      if (response?.failed) {
+        toast.warning(`${message}${firstFailure ? ` First failure: ${firstFailure.reason}.` : ''}`, 'Rehost finished with errors');
+        // Keep only the URLs that failed so a retry does not store duplicates.
+        const failedUrls = (response.results || []).filter((r) => !r.ok).map((r) => r.sourceUrl);
+        if (failedUrls.length) setRehostUrls(failedUrls.join('\n'));
+      } else {
+        toast.success(message, 'Rehost complete');
+        setRehostUrls('');
+      }
     } catch (err) {
       toast.error(err);
     } finally {
@@ -163,14 +179,47 @@ export default function AiSettings() {
           actions={
             <>
               <Button size="sm" onClick={repairQuery.reload}>Check status</Button>
-              <Button size="sm" variant="primary" loading={repairing} onClick={runRepair}>
-                Run repair
+              <Button size="sm" variant="primary" loading={repairing} onClick={() => runRepair(false)}>
+                {repairResult && !repairResult.done ? 'Run next batch' : 'Run repair'}
               </Button>
             </>
           }
         >
           {repairQuery.loading && <LoadingBlock />}
           {repairQuery.error && <ErrorState error={repairQuery.error} onRetry={repairQuery.reload} />}
+          {repairResult && (
+            <>
+              <div className="grid-auto" style={{ marginBottom: 'var(--space-4)' }}>
+                <Stat label="Businesses processed" value={repairResult.entities_processed ?? 0} />
+                <Stat label="Photos repaired" value={repairResult.photos_repaired ?? 0} tone="success" />
+                <Stat label="Already fine" value={repairResult.rows_already_had_real_file ?? 0} />
+                <Stat
+                  label="Broken rows removed"
+                  value={repairResult.unrecoverable_rows_deleted ?? 0}
+                  tone={repairResult.unrecoverable_rows_deleted ? 'warning' : 'neutral'}
+                />
+                <Stat
+                  label="Businesses left"
+                  value={repairResult.candidate_entities_remaining ?? 0}
+                  tone={repairResult.done ? 'success' : 'warning'}
+                />
+              </div>
+              {repairResult.errors?.length > 0 && (
+                <Notice tone="warning" title={`${repairResult.errors.length} problems in this batch`}>
+                  {repairResult.errors.slice(0, 5).map((e, i) => (
+                    <div key={i} className="mono">{e.slug}{e.id ? ` #${e.id}` : ''}: {e.reason}</div>
+                  ))}
+                </Notice>
+              )}
+              {!repairResult.done && (
+                <p className="muted">
+                  Each run covers a few businesses. Keep pressing “Run next batch” until it reports
+                  finished; the run continues from where the last one stopped.
+                </p>
+              )}
+              <div style={{ height: 'var(--space-3)' }} />
+            </>
+          )}
           {!repairQuery.loading && !repairQuery.error && repairQuery.data && (
             <div className="grid-auto">
               {Object.entries(repairQuery.data)

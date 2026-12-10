@@ -11,11 +11,6 @@
  * (gcr-api-clean/routes/capabilities.js, checked against a live-schema
  * snapshot by `npm run check:columns` there).
  *
- * KNOWN API LIMIT: GET /listing/:slug orders multi-row capabilities by a
- * `sort_order` column the live tables do not have, so it returns them empty.
- * Writes (POST/PATCH/DELETE) are unaffected. The screen says so when it sees
- * an empty list rather than pretending nothing exists.
- *
  * GET  /api/admin/platform/listing/:slug
  * GET  /api/admin/platform/capabilities?slug=
  * PUT  /api/admin/platform/listing/:slug/operations
@@ -326,15 +321,7 @@ function CapabilityEditor({ slug, capability, state, onChanged }) {
             </div>
           )}
           {rows.length === 0 && !adding ? (
-            <>
-              <p className="muted">Nothing loaded.</p>
-              <Notice tone="warning" title="This list may be empty only because the API cannot read it">
-                <p>
-                  GET /listing/:slug orders by <code>sort_order</code>, which {capability.table} does not have, so
-                  existing rows do not come back. Adding, editing and removing still write to {capability.table}.
-                </p>
-              </Notice>
-            </>
+            <p className="muted">Nothing recorded yet. Use the button above to add the first one.</p>
           ) : (
             <DataTable
               columns={[

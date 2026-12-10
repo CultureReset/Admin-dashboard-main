@@ -64,6 +64,44 @@ function controlFor(f) {
   }
 }
 
+/**
+ * Comma separated list → string[]. The shared `tags` control rebuilds its text
+ * from the parsed array on every keystroke, which swallows the comma as it is
+ * typed, so a second value can only ever be pasted in. This keeps the raw text.
+ */
+function CsvInput({ value, onChange, placeholder, id }) {
+  const [text, setText] = useState(() => (Array.isArray(value) ? value.join(', ') : ''));
+  useEffect(() => {
+    // An outside change (another row, a reset) replaces the text; our own
+    // edits already match, so they are left alone.
+    const mine = text.split(',').map((x) => x.trim()).filter(Boolean);
+    const theirs = Array.isArray(value) ? value : [];
+    if (mine.join('\u0000') !== theirs.join('\u0000')) setText(theirs.join(', '));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <input
+      id={id}
+      className="ui-input"
+      type="text"
+      value={text}
+      placeholder={placeholder}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean));
+      }}
+    />
+  );
+}
+
+const csvField = (name, label, placeholder, span) => ({
+  name,
+  label,
+  type: 'custom',
+  span,
+  render: ({ value, onChange }) => <CsvInput value={value} onChange={onChange} placeholder={placeholder} />,
+});
+
 const isJsonField = (f) => f.type === 'json';
 function jsonProblem(value) {
   if (value == null || value === '' || typeof value !== 'string') return null;
@@ -266,7 +304,9 @@ function BuildTab({ draft, patch, meta, stepTypes }) {
           <div className="au__steps">
             {steps.map((step, i) => (
               <StepCard
-                key={`${step.id}-${i}`}
+                // Keyed by position: the id is editable, and keying on it remounted the
+                // card (dropping focus and its open state) on every keystroke.
+                key={i}
                 index={i}
                 step={step}
                 def={stepTypes.find((s) => s.type === step.type)}
@@ -455,7 +495,7 @@ function SettingsTab({ draft, patch, meta }) {
           <Field field={{ name: 'label', label: 'Label', type: 'text' }} value={f.label} onChange={(v) => update(i, { label: v })} />
           <Field field={{ name: 'type', label: 'Type', type: 'select', options: types }} value={f.type || 'text'} onChange={(v) => update(i, { type: v || 'text' })} />
           {f.type === 'select'
-            ? <Field field={{ name: 'options', label: 'Options', type: 'tags', placeholder: 'a, b, c' }} value={f.options || []} onChange={(v) => update(i, { options: v })} />
+            ? <Field field={csvField('options', 'Options', 'a, b, c')} value={f.options || []} onChange={(v) => update(i, { options: v })} />
             : f.type === 'boolean'
               ? <Field field={{ name: 'default', label: 'Default', type: 'boolean' }} value={!!f.default} onChange={(v) => update(i, { default: v })} />
               : <Field field={{ name: 'default', label: 'Default', type: 'text' }} value={f.default ?? ''} onChange={(v) => update(i, { default: v })} />}
@@ -627,7 +667,7 @@ function PushTab({ id, automation, versions, deployments, meta, dirty, problems,
             />
           )}
           {audience.mode === 'slugs' && (
-            <Field field={{ name: 'slugs', label: 'Business slugs', type: 'tags', span: 'full', placeholder: 'flora-bama, the-wharf, …' }} value={audience.slugs} onChange={(v) => { setAudience({ ...audience, slugs: v }); setPreview(null); }} />
+            <Field field={csvField('slugs', 'Business slugs', 'flora-bama, the-wharf, …', 'full')} value={audience.slugs} onChange={(v) => { setAudience({ ...audience, slugs: v }); setPreview(null); }} />
           )}
           <Field
             field={{ name: 'version', label: 'Version', type: 'select', options: versions.map((v) => ({ value: String(v.version), label: `v${v.version}${v.version === automation.version ? ' (latest)' : ''}` })), placeholder: `latest (v${automation.version})` }}

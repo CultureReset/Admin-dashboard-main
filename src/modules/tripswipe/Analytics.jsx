@@ -1,7 +1,7 @@
 /**
  * Trip Swipe analytics.
  *
- * GET /api/admin/tripswipe-analytics?period=week|month|…
+ * GET /api/admin/tripswipe-analytics?period=today|week|month
  */
 
 import { useState } from 'react';
@@ -12,10 +12,11 @@ import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 
 const PERIODS = [
-  { value: 'day', label: 'Today' },
-  { value: 'week', label: 'This week' },
-  { value: 'month', label: 'This month' },
-  { value: 'all', label: 'All time' },
+  // The handler only knows today | week | month (week = last 7 days, month = last
+  // calendar month). Any other value makes `since` = now, i.e. an empty result.
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'Last 7 days' },
+  { value: 'month', label: 'Last month' },
 ];
 
 export default function TripSwipeAnalytics() {

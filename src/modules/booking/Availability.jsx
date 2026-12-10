@@ -77,6 +77,17 @@ const rowSchema = {
   ],
 };
 
+/** `undefined` lets the API recompute remaining_spots from capacity - booked. */
+function derivedRemaining(values, original) {
+  const blank = values.remaining_spots === '' || values.remaining_spots == null;
+  if (blank) return undefined;
+  const untouched = String(values.remaining_spots) === String(original?.remaining_spots ?? '');
+  const inputsChanged =
+    String(values.total_capacity ?? '') !== String(original?.total_capacity ?? '') ||
+    String(values.booked_count ?? '') !== String(original?.booked_count ?? '');
+  return untouched && inputsChanged ? undefined : values.remaining_spots;
+}
+
 export default function Availability() {
   const toast = useToast();
   const [slug, setSlug] = useState(null);
@@ -127,9 +138,13 @@ export default function Availability() {
       ...values,
       entity_slug: editing.entity_slug,
       resource_id: editing.resource_id ?? undefined,
-      // Blank means "derive it"; the API only computes when it's undefined.
-      remaining_spots: values.remaining_spots === '' ? undefined : values.remaining_spots,
+      // Blank means "derive it"; the API only computes when it's undefined, and
+      // a blank number field arrives as null, which it would store as-is. The
+      // same goes for a remaining count the admin left untouched while changing
+      // capacity or booked — sending the stale one would stop the recompute.
+      remaining_spots: derivedRemaining(values, editing),
       status: values.status || undefined,
+      source_platform: values.source_platform || null,
     });
     toast.success('Availability saved.');
     setEditing(null);

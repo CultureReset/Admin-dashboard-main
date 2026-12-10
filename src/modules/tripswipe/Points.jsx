@@ -8,6 +8,9 @@ import { PageHeader } from '../../ui/primitives.jsx';
 import { ConfigCard } from '../../components/ConfigCard.jsx';
 import { endpoints } from '../../api/endpoints.js';
 import { fields } from '../../lib/fields.jsx';
+import { preserveUnknownKeys } from './preserveConfig.js';
+
+const preserve = preserveUnknownKeys();
 
 const schema = {
   groups: [
@@ -53,6 +56,8 @@ export default function Points() {
         schema={schema}
         getPath={() => endpoints.settings.get(endpoints.settingsKeys.pointsConfig)}
         responseKeys={['value']}
+        toFormValues={preserve.toFormValues}
+        toRequestBody={preserve.toRequestBody}
       />
     </>
   );

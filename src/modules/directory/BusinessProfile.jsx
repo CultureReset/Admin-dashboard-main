@@ -152,7 +152,7 @@ function fieldFor(col) {
   if (t === 'time' || t === 'time without time zone') return fields.time(col.name, label);
   if (t.startsWith('timestamp') || t === 'date-time') return fields.datetime(col.name, label);
   if (t === 'json' || t === 'jsonb' || t === 'object') return fields.json(col.name, label);
-  if (t === 'array') return fields.tags(col.name, label);
+  if (t === 'array' || t.endsWith('[]')) return fields.tags(col.name, label);
   if (/url$/i.test(col.name) || /_url_/i.test(col.name)) return fields.url(col.name, label);
   if (/email/i.test(col.name)) return fields.email(col.name, label);
   if (/phone|tel/i.test(col.name)) return fields.tel(col.name, label);
@@ -172,7 +172,7 @@ function fieldRank(col) {
   const i = FIRST.indexOf(col.name);
   if (i !== -1) return i;
   const t = String(col.type || '').toLowerCase();
-  if (t === 'json' || t === 'jsonb' || t === 'object' || t === 'array') return 900;
+  if (t === 'json' || t === 'jsonb' || t === 'object' || t === 'array' || t.endsWith('[]')) return 900;
   if (/description|notes|body|summary|text$/i.test(col.name)) return 800;
   return 100;
 }
@@ -586,6 +586,28 @@ export default function BusinessProfile() {
     { initialData: null },
   );
 
+  /* Rows per section, fetched on open and cached: { [table]: { status, data, error } } */
+  const [rowCache, setRowCache] = useState({});
+  const cacheSlug = useRef(slugParam);
+  const loadSection = useCallback(async (table) => {
+    if (!slugParam) return;
+    const slugAtStart = slugParam;
+    setRowCache((c) => ({ ...c, [table]: { ...c[table], status: 'loading', error: null } }));
+    try {
+      const data = await api.get(endpoints.businessProfile.section(slugAtStart, table));
+      if (cacheSlug.current !== slugAtStart) return;
+      setRowCache((c) => ({ ...c, [table]: { status: 'ok', data, error: null } }));
+    } catch (error) {
+      if (cacheSlug.current !== slugAtStart) return;
+      setRowCache((c) => ({ ...c, [table]: { status: 'error', data: null, error } }));
+    }
+  }, [slugParam]);
+
+  useEffect(() => {
+    cacheSlug.current = slugParam;
+    setRowCache({});
+  }, [slugParam]);
+
   const sections = useMemo(
     () => (Array.isArray(profile.data?.sections) ? profile.data.sections : []),
     [profile.data],
@@ -641,28 +663,6 @@ export default function BusinessProfile() {
       loadSection(currentTable);
     }
   }, [currentTable, currentBase, rowCache, loadSection]);
-
-  /* Rows per section, fetched on open and cached: { [table]: { status, data, error } } */
-  const [rowCache, setRowCache] = useState({});
-  const cacheSlug = useRef(slugParam);
-  const loadSection = useCallback(async (table) => {
-    if (!slugParam) return;
-    const slugAtStart = slugParam;
-    setRowCache((c) => ({ ...c, [table]: { ...c[table], status: 'loading', error: null } }));
-    try {
-      const data = await api.get(endpoints.businessProfile.section(slugAtStart, table));
-      if (cacheSlug.current !== slugAtStart) return;
-      setRowCache((c) => ({ ...c, [table]: { status: 'ok', data, error: null } }));
-    } catch (error) {
-      if (cacheSlug.current !== slugAtStart) return;
-      setRowCache((c) => ({ ...c, [table]: { status: 'error', data: null, error } }));
-    }
-  }, [slugParam]);
-
-  useEffect(() => {
-    cacheSlug.current = slugParam;
-    setRowCache({});
-  }, [slugParam]);
 
   const pick = useCallback((table) => {
     setActive(table);
@@ -730,7 +730,7 @@ export default function BusinessProfile() {
                   <button type="button" onClick={() => navigate(`/directory/profile/${b.slug}`)}>
                     <span className="bp__picker-name">{b.name || b.slug}</span>
                     <span className="bp__picker-meta">
-                      {b.entity_type || '—'}{b.city ? ` · ${b.city}` : ''}
+                      {b.entity_subtype || b.entity_type || '—'}{b.city ? ` · ${b.city}` : ''}
                     </span>
                     <code className="bp__picker-slug">{b.slug}</code>
                   </button>

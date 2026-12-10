@@ -32,7 +32,10 @@ const postSchema = {
           help: 'Use the scraper below to fill this in automatically.',
         }),
         fields.select('card_type', 'Card type', CARD_TYPES),
-        fields.url('post_url', 'Post URL', { span: 2 }),
+        fields.url('post_url', 'Post URL', {
+          span: 2,
+          help: 'Identifies the post, so it cannot be changed after saving — add it again instead.',
+        }),
         fields.image('image_url', 'Image URL'),
         fields.textarea('caption', 'Caption', { rows: 3 }),
       ],
@@ -41,12 +44,16 @@ const postSchema = {
       title: 'Placement',
       fields: [
         fields.bool('show_on_home', 'Show on home feed', { defaultValue: true }),
-        fields.sortOrder(),
+        // No sort_order: the API has no such column on social_posts and would
+        // drop it, so the field looked editable and did nothing.
+        fields.bool('show_on_profile', 'Show on the business profile'),
         fields.datetime('post_date', 'Posted at'),
       ],
     },
   ],
 };
+
+const SOCIAL_QUERY = { limit: 500 };
 
 export default function Social() {
   const toast = useToast();
@@ -103,6 +110,8 @@ export default function Social() {
         key={reloadKey}
         title="Social posts"
         resource={socialPostsResource}
+        // The route returns only the newest 50 unless asked for more.
+        query={SOCIAL_QUERY}
         labelFor={(row) => row.caption?.slice(0, 40) || row.post_url || 'Post'}
         createLabel="Add post"
         modalSize="lg"

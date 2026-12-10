@@ -17,14 +17,18 @@ import { EntityPicker, useEntities } from '../../components/EntityPicker.jsx';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 
-/** data_type values the parse route understands. */
+/**
+ * data_type values POST /gcr/save-parsed-items accepts (menu, drinks,
+ * happy_hour, specials, events). "hours" used to be offered here but the save
+ * route answers it with 400 "Unknown data_type: hours", so a parsed hours list
+ * could never be stored.
+ */
 const DATA_TYPES = [
   { value: 'menu', label: 'Menu items' },
   { value: 'drinks', label: 'Drinks' },
   { value: 'happy_hour', label: 'Happy hour' },
   { value: 'events', label: 'Events' },
   { value: 'specials', label: 'Specials' },
-  { value: 'hours', label: 'Hours' },
 ];
 
 export default function AiOrganize() {
@@ -99,7 +103,7 @@ export default function AiOrganize() {
         business_name: entity?.name || null,
       });
       setOrganized(response);
-      toast.success('Organized. Review the structured output below.');
+      toast.success(response?.message || 'Organized. Review the structured output below.');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -213,10 +217,19 @@ export default function AiOrganize() {
         )}
 
         {organized && (
-          <Card title="AI output" subtitle="Structured result from /api/admin/ai-organize.">
-            <pre className="mono" style={{ whiteSpace: 'pre-wrap', margin: 0, overflowX: 'auto' }}>
-              {JSON.stringify(organized, null, 2)}
-            </pre>
+          <Card title="AI output" subtitle="Structured result from /api/admin/ai-organize. Nothing is saved from here.">
+            <div className="stack">
+              {organized.message && <p className="muted">{organized.message}</p>}
+              {entity?.id && (
+                <Notice tone="info">
+                  The output below is the AI's reading of your text merged with what {entity.name} already
+                  has on file. This route only previews it — to store rows, use <b>Parse into rows</b>.
+                </Notice>
+              )}
+              <pre className="mono" style={{ whiteSpace: 'pre-wrap', margin: 0, overflowX: 'auto' }}>
+                {JSON.stringify(organized.organized_data ?? organized, null, 2)}
+              </pre>
+            </div>
           </Card>
         )}
       </div>

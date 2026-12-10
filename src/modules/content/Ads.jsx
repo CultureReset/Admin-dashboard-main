@@ -38,7 +38,9 @@ const adSchema = {
         fields.number('weight', 'Weight', {
           min: 0,
           step: 1,
-          help: 'Relative share of impressions against other active ads.',
+          // PUT parses weight with parseInt, so a blank (null) would be NaN.
+          omitWhenEmpty: true,
+          help: 'Relative share of impressions against other active ads. Blank means 1.',
         }),
         fields.bool('is_active', 'Active', { defaultValue: true }),
       ],

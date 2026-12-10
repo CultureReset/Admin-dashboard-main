@@ -23,6 +23,7 @@
  */
 
 import { useState } from 'react';
+import { useConfirm } from '../../ui/Modal.jsx';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -46,6 +47,7 @@ const EXAMPLES = [
 
 export default function TextTheDashboard() {
   const toast = useToast();
+  const [confirm, confirmElement] = useConfirm();
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [reply, setReply] = useState(null);
@@ -75,10 +77,31 @@ export default function TextTheDashboard() {
       await api.post(endpoints.dashboardSms.allowlist(), { phone: newPhone.trim(), label: newLabel.trim() || undefined });
       setNewPhone(''); setNewLabel('');
       toast.success('Number added');
-      list.run();
+      list.reload().catch(() => {});
     } catch (e) {
       toast.error(e);
     }
+  };
+
+  // A failed toggle or removal used to throw out of the click handler: no
+  // message, and the row looked unchanged. Every row action goes through here.
+  const rowAction = async (work, success) => {
+    try {
+      await work();
+      if (success) toast.success(success);
+      await list.reload().catch(() => {});
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+
+  const removeNumber = async (n) => {
+    const ok = await confirm({
+      title: 'Remove this number?',
+      message: `${n.phone}${n.label ? ` (${n.label})` : ''} will no longer be able to text the dashboard.`,
+      confirmLabel: 'Remove',
+    });
+    if (ok) rowAction(() => api.del(endpoints.dashboardSms.allowlistItem(n.id)), 'Removed');
   };
 
   const configured = log.data?.configured || {};
@@ -177,20 +200,16 @@ export default function TextTheDashboard() {
                       <span className="bp__rowactions">
                         <Button
                           variant="ghost"
-                          onClick={async () => {
-                            await api.patch(endpoints.dashboardSms.allowlistItem(n.id), { is_active: !n.is_active });
-                            list.run();
-                          }}
+                          onClick={() => rowAction(
+                            () => api.patch(endpoints.dashboardSms.allowlistItem(n.id), { is_active: !n.is_active }),
+                            n.is_active ? 'Disabled' : 'Enabled',
+                          )}
                         >
                           {n.is_active ? 'Disable' : 'Enable'}
                         </Button>
                         <Button
                           variant="ghost"
-                          onClick={async () => {
-                            await api.del(endpoints.dashboardSms.allowlistItem(n.id));
-                            toast.success('Removed');
-                            list.run();
-                          }}
+                          onClick={() => removeNumber(n)}
                         >
                           Remove
                         </Button>
@@ -211,7 +230,7 @@ export default function TextTheDashboard() {
       <Card
         title="What has been asked"
         subtitle="every question and answer, including the ones that were refused"
-        actions={<Button onClick={() => log.reload()}>Refresh</Button>}
+        actions={<Button onClick={() => log.reload().catch(() => {})}>Refresh</Button>}
       >
         {tools.length > 0 && (
           <>
@@ -244,6 +263,7 @@ export default function TextTheDashboard() {
           )
           : <EmptyState title="Nothing asked yet" />}
       </Card>
+      {confirmElement}
     </div>
   );
 }

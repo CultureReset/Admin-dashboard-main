@@ -12,6 +12,9 @@ import { PageHeader, Notice } from '../../ui/primitives.jsx';
 import { ConfigCard } from '../../components/ConfigCard.jsx';
 import { endpoints } from '../../api/endpoints.js';
 import { fields } from '../../lib/fields.jsx';
+import { preserveUnknownKeys } from './preserveConfig.js';
+
+const preserve = preserveUnknownKeys();
 
 const schema = {
   groups: [
@@ -58,6 +61,8 @@ export default function AuthSettings() {
         schema={schema}
         getPath={() => endpoints.settings.get(endpoints.settingsKeys.authConfig)}
         responseKeys={['value']}
+        toFormValues={preserve.toFormValues}
+        toRequestBody={preserve.toRequestBody}
       />
     </>
   );

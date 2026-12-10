@@ -1,7 +1,7 @@
 /**
  * Events across every entity.
  *
- * Read:  GET /api/gcr/events            (admin.js has no list route)
+ * Read:  GET /api/admin/gcr/events     (all rows, inactive included; capped at 2000)
  * Write: POST/PUT/DELETE /api/admin/gcr/events[/:id]
  *
  * `entity_slug` is a required part of every event row, so it is chosen with
@@ -32,7 +32,7 @@ export default function Events() {
   const [backfilling, setBackfilling] = useState(false);
 
   const { data, loading, error, reload } = useAsync(
-    async () => unwrapList(await api.get(endpoints.events.list()), ['events']),
+    async () => unwrapList(await api.get(endpoints.events.list(), { query: { limit: 2000 } }), ['events']),
     [],
     { initialData: [] },
   );

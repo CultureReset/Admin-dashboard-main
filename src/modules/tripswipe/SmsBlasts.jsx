@@ -307,7 +307,7 @@ export default function SmsBlasts() {
                     ),
                   },
                   columns.number('sent', 'Delivered'),
-                  columns.number('total', 'Targeted'),
+                  columns.number('total_eligible', 'Targeted'),
                 ]}
                 rows={historyQuery.data || []}
                 rowKey={(row, index) => row.id ?? index}

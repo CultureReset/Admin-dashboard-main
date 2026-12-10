@@ -23,20 +23,13 @@ const settingsSchema = {
     {
       title: 'Deck',
       fields: [
-        fields.bool('is_enabled', 'Show in Trip Swipe', { defaultValue: true }),
-        fields.number('priority', 'Priority', {
+        fields.bool('enabled', 'Enabled', { defaultValue: true }),
+        fields.bool('show_on_tripswipe', 'Show in Trip Swipe', { defaultValue: true }),
+        fields.bool('sponsored', 'Sponsored'),
+        fields.number('boost_score', 'Boost score', {
           step: 1,
           help: 'Higher values surface earlier in the deck.',
         }),
-        fields.tags('categories', 'Categories', { span: 'full' }),
-      ],
-    },
-    {
-      title: 'Card',
-      fields: [
-        fields.text('headline', 'Card headline', { span: 2 }),
-        fields.textarea('blurb', 'Card blurb', { rows: 3 }),
-        fields.image('card_image_url', 'Card image'),
       ],
     },
   ],
@@ -71,7 +64,7 @@ export default function TripSwipeBusinesses() {
     [settings, nameBySlug],
   );
 
-  const enabled = settings.filter((row) => row.is_enabled !== false).length;
+  const enabled = settings.filter((row) => row.enabled !== false && row.show_on_tripswipe !== false).length;
 
   /** Load the individual row before editing — the list may be a summary. */
   useEffect(() => {
@@ -134,16 +127,20 @@ export default function TripSwipeBusinesses() {
         <div style={{ padding: 'var(--space-4) var(--space-5)' }}>
           <DataTable
             columns={[
-              columns.thumb('card_image_url'),
               columns.primary('__name', 'Business', 'entity_slug'),
-              columns.text('headline', 'Headline'),
-              columns.number('priority', 'Priority'),
-              columns.tags('categories', 'Categories'),
+              columns.number('boost_score', 'Boost'),
               {
-                key: 'is_enabled',
+                key: 'sponsored',
+                header: 'Sponsored',
+                render: (row) => (row.sponsored ? <Badge tone="success">Sponsored</Badge> : null),
+              },
+              {
+                key: 'show_on_tripswipe',
                 header: 'Deck',
                 render: (row) =>
-                  row.is_enabled === false ? <Badge>Hidden</Badge> : <Badge tone="success">Shown</Badge>,
+                  row.enabled === false || row.show_on_tripswipe === false
+                    ? <Badge>Hidden</Badge>
+                    : <Badge tone="success">Shown</Badge>,
               },
               {
                 key: '__actions',

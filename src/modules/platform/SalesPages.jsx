@@ -31,6 +31,7 @@ export default function SalesPages() {
   const { entities, loading, error, reload } = useEntities();
   const [inviteFor, setInviteFor] = useState(null);
   const [copied, setCopied] = useState(null);
+  const [inviteResult, setInviteResult] = useState(null);
 
   const rows = useMemo(
     () =>
@@ -52,13 +53,20 @@ export default function SalesPages() {
     }
   };
 
+  // POST /invite-business always creates the link, but the email is a separate
+  // step that can fail or be skipped. It answers { sent, send_error, claim_url }
+  // — reporting "Invitation sent" on any 200 told the admin an email went out
+  // when it had not, with the working link thrown away.
   const invite = async (values) => {
-    await api.post(endpoints.businesses.invite(), {
+    const result = await api.post(endpoints.businesses.invite(), {
       entity_slug: inviteFor.slug,
       email: values.email,
     });
-    toast.success(`Invitation sent to ${values.email}.`);
     setInviteFor(null);
+    if (result?.claim_url) setInviteResult({ ...result, business: inviteFor.name });
+    if (result?.sent) toast.success(`Invitation emailed to ${values.email}.`);
+    else if (result?.send_error) toast.warning(`Link created, but the email failed: ${result.send_error}`, 'Not emailed');
+    else toast.info('Link created. No email was sent — copy the link and deliver it yourself.', 'Link ready');
   };
 
   return (
@@ -130,6 +138,37 @@ export default function SalesPages() {
           />
         </div>
       </Card>
+
+      <Modal
+        open={Boolean(inviteResult)}
+        onClose={() => setInviteResult(null)}
+        title="Invite link"
+        description={inviteResult ? `${inviteResult.business || inviteResult.entity_slug} — for ${inviteResult.email}` : undefined}
+      >
+        {inviteResult && (
+          <div className="stack">
+            <Notice tone={inviteResult.sent ? 'success' : 'info'}>
+              {inviteResult.sent
+                ? `Emailed to ${inviteResult.email}. You can also send this link yourself.`
+                : inviteResult.send_error
+                  ? `The email did not go out (${inviteResult.send_error}), but the link works — send it yourself.`
+                  : 'No email was sent. Copy the link and send it however you like.'}
+            </Notice>
+            <input
+              className="ui-input mono"
+              readOnly
+              value={inviteResult.claim_url}
+              onFocus={(e) => e.target.select()}
+              aria-label="Invite link"
+            />
+            <div>
+              <Button variant="primary" onClick={() => copy(inviteResult.claim_url, 'invite')}>
+                {copied === 'invite' ? 'Copied' : 'Copy link'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={Boolean(inviteFor)}

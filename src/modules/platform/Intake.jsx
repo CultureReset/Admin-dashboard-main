@@ -44,8 +44,12 @@ const ENDPOINT_SCHEMA = [
     required: true,
     help: 'intake.created, intake.done, intake.rejected, or * for everything.',
   }),
+  // The API never returns a stored secret, so on edit this box always starts
+  // empty. Sent as '', it would overwrite the real secret with nothing every
+  // time any other field was changed — hence omitWhenEmpty.
   fields.text('secret', 'Signing secret', {
-    help: 'Optional. If set, each call carries X-GCR-Signature so the receiver can verify it came from you.',
+    omitWhenEmpty: true,
+    help: 'Optional. If set, each call carries X-GCR-Signature so the receiver can verify it came from you. Leave blank to keep the current secret.',
   }),
   fields.bool('is_active', 'Active'),
 ];
@@ -55,23 +59,34 @@ export default function Intake() {
   const [status, setStatus] = useState('new');
   const [editingEndpoint, setEditingEndpoint] = useState(null);
 
+  // Always read the whole queue and filter here. The route's `counts` are
+  // computed from whatever it returned, so asking it for one status made every
+  // other status tile read 0.
   const queue = useAsync(
-    async () => api.get(endpoints.intake.list(), { query: { status } }),
-    [status],
+    async () => api.get(endpoints.intake.list(), { query: { status: 'all' } }),
+    [],
     { initialData: null },
   );
   const hooks = useAsync(async () => api.get(endpoints.intake.endpoints()), [], { initialData: null });
   const log = useAsync(async () => api.get(endpoints.intake.deliveries(), { query: { limit: 50 } }), [], { initialData: null });
 
-  const requests = useMemo(
+  const allRequests = useMemo(
     () => (Array.isArray(queue.data?.requests) ? queue.data.requests : []),
     [queue.data],
   );
+  const requests = useMemo(
+    () => (status === 'all' ? allRequests : allRequests.filter((r) => r.status === status)),
+    [allRequests, status],
+  );
 
   const setStatusOf = async (row, next) => {
-    await api.patch(endpoints.intake.item(row.id), { status: next });
-    toast.success(`Marked ${next.replace('_', ' ')}`);
-    queue.run();
+    try {
+      await api.patch(endpoints.intake.item(row.id), { status: next });
+      toast.success(`Marked ${next.replace('_', ' ')}`);
+      await queue.reload().catch(() => {});
+    } catch (err) {
+      toast.error(err);
+    }
   };
 
   const columns = useMemo(() => [
@@ -136,7 +151,7 @@ export default function Intake() {
         </span>
       ),
     },
-  ], [queue]);
+  ], []);
 
   const endpointColumns = useMemo(() => [
     { key: 'label', header: 'Name', render: (e) => e.label || <span className="muted">unnamed</span> },
@@ -152,9 +167,13 @@ export default function Intake() {
           <Button
             variant="ghost"
             onClick={async () => {
-              const r = await api.post(endpoints.intake.testEndpoint(e.id), {});
-              toast.info(`Delivered to ${r.delivered}/${r.endpoints}`);
-              log.run();
+              try {
+                const r = await api.post(endpoints.intake.testEndpoint(e.id), {});
+                toast.info(`Delivered to ${r.delivered}/${r.endpoints}`);
+                await log.reload().catch(() => {});
+              } catch (err) {
+                toast.error(err);
+              }
             }}
           >
             Test
@@ -175,12 +194,12 @@ export default function Intake() {
         description="Businesses handing over their links — and the webhooks that tell you about it."
         actions={
           <>
-            {['new', 'in_progress', 'done', 'all'].map((s) => (
+            {['new', 'in_progress', 'done', 'rejected', 'all'].map((s) => (
               <Button key={s} variant={s === status ? 'primary' : 'ghost'} onClick={() => setStatus(s)}>
                 {s.replace('_', ' ')}
               </Button>
             ))}
-            <Button onClick={() => queue.reload()}>Refresh</Button>
+            <Button onClick={() => queue.reload().catch(() => {})}>Refresh</Button>
           </>
         }
       />
@@ -278,17 +297,22 @@ export default function Intake() {
               else await api.post(endpoints.intake.endpoints(), values);
               toast.success('Saved');
               setEditingEndpoint(null);
-              hooks.run();
+              hooks.reload().catch(() => {});
             }}
             extraActions={
               editingEndpoint.id ? (
                 <Button
                   variant="danger"
                   onClick={async () => {
-                    await api.del(endpoints.intake.endpoint(editingEndpoint.id));
-                    toast.success('Removed');
-                    setEditingEndpoint(null);
-                    hooks.run();
+                    if (!window.confirm(`Remove ${editingEndpoint.label || editingEndpoint.url}? Notifications to it stop immediately.`)) return;
+                    try {
+                      await api.del(endpoints.intake.endpoint(editingEndpoint.id));
+                      toast.success('Removed');
+                      setEditingEndpoint(null);
+                      hooks.reload().catch(() => {});
+                    } catch (err) {
+                      toast.error(err);
+                    }
                   }}
                 >
                   Remove

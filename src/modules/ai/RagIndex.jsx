@@ -6,7 +6,7 @@
  */
 
 import { useState } from 'react';
-import { Badge, Button, Card, ErrorState, LoadingBlock, PageHeader, Stat } from '../../ui/primitives.jsx';
+import { Badge, Button, Card, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { useToast } from '../../ui/Toast.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { EntityPicker, useEntities } from '../../components/EntityPicker.jsx';
@@ -65,6 +65,7 @@ export default function RagIndex() {
   const runAll = async () => {
     const targets = entities.filter((entity) => entity.is_active);
     if (targets.length === 0) return;
+    if (!window.confirm(`Reindex ${targets.length} active listings one at a time? This sends one request per listing and cannot be cancelled once started.`)) return;
     setRunning(true);
     setBulkProgress({ done: 0, total: targets.length, failed: 0 });
     try {
@@ -99,6 +100,20 @@ export default function RagIndex() {
       {error && <ErrorState error={error} onRetry={reload} />}
       {loading && <LoadingBlock />}
 
+      {/* GET /rag-status and POST /gcr/reindex/:slug are placeholders on the API:
+          the first reports zero for everything, the second answers
+          { chunks_indexed: 0, embedding_status: 'pending' } without indexing. */}
+      {!loading && !error && (log.some((e) => e.chunks === 0 && e.status === 'pending') || (data && data.total_chunks === 0)) && (
+        <>
+          <Notice tone="warning" title="Nothing is being indexed yet">
+            The API's index routes do not build embeddings: status always reports 0 chunks and a
+            reindex returns “pending” without storing anything. Reindexing here is safe but has no
+            effect until those routes are implemented.
+          </Notice>
+          <div style={{ height: 'var(--space-4)' }} />
+        </>
+      )}
+
       {!loading && !error && data && (
         <div className="grid-auto" style={{ marginBottom: 'var(--space-5)' }}>
           {Object.entries(data)
@@ -107,7 +122,7 @@ export default function RagIndex() {
               <Stat
                 key={key}
                 label={key.replace(/_/g, ' ')}
-                value={typeof value === 'number' ? formatNumber(value) : String(value)}
+                value={typeof value === 'number' ? formatNumber(value) : value == null ? '—' : String(value)}
               />
             ))}
         </div>

@@ -24,8 +24,9 @@ import { columns, fields } from '../../lib/fields.jsx';
 // endsAt, active. POST requires brandName and both coordinates.
 //
 // captureRadiusMeters is deliberately NOT offered: the live ar_hunts table has
-// no capture_radius_meters column, so the API's insert (which always names it)
-// fails with a 500 and any PATCH that carries it fails too.
+// no capture_radius_meters column. The API validates the value but never stores
+// it, so a field here would look saved and do nothing (the radius is a fixed
+// 35 m for every hunt).
 const schema = {
   groups: [
     {
@@ -57,7 +58,10 @@ const schema = {
       fields: [
         fields.date('startsAt', 'Starts'),
         fields.date('endsAt', 'Ends'),
-        fields.bool('active', 'Active', { defaultValue: true }),
+        fields.bool('active', 'Active', {
+          defaultValue: true,
+          help: 'A new hunt always starts active (the API ignores this on create); switch it off by editing the hunt afterwards.',
+        }),
       ],
     },
   ],
@@ -70,7 +74,7 @@ export default function ArHunts() {
     <>
       <CrudSection
         title="AR hunts"
-        description="Location-based scavenger hunts and the rewards they hand out. Creating a hunt currently fails on the API (ar_hunts has no capture_radius_meters column); toggling and editing existing hunts works."
+        description="Location-based scavenger hunts and the rewards they hand out. Players must be within 35 m of the spot to capture one."
         resource={arHuntsResource}
         labelFor={(row) => row.brandName}
         createLabel="Add hunt"

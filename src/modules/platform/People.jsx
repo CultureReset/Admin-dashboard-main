@@ -149,10 +149,20 @@ export default function People() {
     [entities],
   );
 
-  const people = useMemo(
-    () =>
-      results.flatMap(({ source, rows }) =>
-        rows.map((row, index) => {
+  const people = useMemo(() => {
+    // GET /gcr/customers is built from tourist_profiles, and so is
+    // GET /tourists (plus their auth email). The same person would otherwise be
+    // listed twice, once with an email and once without, and counted twice.
+    const touristIds = new Set(
+      results
+        .filter((r) => r.source.id === 'tourist')
+        .flatMap((r) => r.rows.map((row) => row.user_id ?? row.id))
+        .filter(Boolean),
+    );
+    return results.flatMap(({ source, rows }) =>
+        rows
+          .filter((row) => source.id !== 'customer' || !touristIds.has(row.id))
+          .map((row, index) => {
           const flat = source.map(row);
           return {
             ...flat,
@@ -164,9 +174,8 @@ export default function People() {
             __raw: row,
           };
         }),
-      ),
-    [results, nameBySlug],
-  );
+    );
+  }, [results, nameBySlug]);
 
   const rows = useMemo(
     () => (kind ? people.filter((p) => p.__kind === kind) : people),

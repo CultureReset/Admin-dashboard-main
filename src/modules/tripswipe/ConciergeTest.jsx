@@ -21,6 +21,7 @@ export default function ConciergeTest() {
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [conversationId, setConversationId] = useState(null);
   const endRef = useRef(null);
 
   const touristsQuery = useAsync(
@@ -38,7 +39,9 @@ export default function ConciergeTest() {
   const ask = async (event) => {
     event?.preventDefault();
     const text = question.trim();
-    if (!text || busy) return;
+    // POST /api/tourist/ai-chat answers 400 "Admin must pass as_tourist" for an
+    // admin token without a tourist to act as, so one is required.
+    if (!text || busy || !asTourist) return;
 
     setMessages((prev) => [...prev, { role: 'user', text }]);
     setQuestion('');
@@ -47,15 +50,20 @@ export default function ConciergeTest() {
     try {
       const response = await api.post(
         endpoints.tripswipe.conciergeChat(),
-        { message: text },
+        { message: text, ...(conversationId ? { conversation_id: conversationId } : {}) },
         { query: asTourist ? { as_tourist: asTourist } : undefined },
       );
+      if (response?.conversation_id) setConversationId(response.conversation_id);
+      // `sources` is [{ tool, names: [...] }] — which businesses the answer drew on.
+      const sourceNames = Array.isArray(response?.sources)
+        ? [...new Set(response.sources.flatMap((src) => src?.names || []))]
+        : [];
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
           text: response?.reply || response?.answer || JSON.stringify(response, null, 2),
-          suggestions: response?.suggestions || response?.entities || [],
+          suggestions: sourceNames.length ? sourceNames : response?.suggestions || response?.entities || [],
         },
       ]);
     } catch (err) {
@@ -74,18 +82,20 @@ export default function ConciergeTest() {
         title="Concierge test"
         description="Ask the tourist-facing concierge a question, optionally as a specific user."
         actions={
-          messages.length > 0 && <Button onClick={() => setMessages([])}>Clear</Button>
+          messages.length > 0 && (
+            <Button onClick={() => { setMessages([]); setConversationId(null); }}>Clear</Button>
+          )
         }
       />
 
-      <Card title="Impersonate" subtitle="Leave blank to ask as an anonymous visitor.">
+      <Card title="Impersonate" subtitle="Pick the tourist to ask as — the API requires one for admin tokens.">
         <select
           className="ui-input ui-input--select"
           style={{ maxWidth: 420 }}
           value={asTourist}
-          onChange={(e) => setAsTourist(e.target.value)}
+          onChange={(e) => { setAsTourist(e.target.value); setConversationId(null); }}
         >
-          <option value="">— anonymous —</option>
+          <option value="">— choose a tourist —</option>
           {tourists.map((tourist) => {
             const id = tourist.user_id || tourist.id;
             return (
@@ -95,6 +105,12 @@ export default function ConciergeTest() {
             );
           })}
         </select>
+        {!asTourist && (
+          <>
+            <div style={{ height: 'var(--space-3)' }} />
+            <Notice tone="warning">Choose a tourist to start — the concierge cannot be asked anonymously from the admin dashboard.</Notice>
+          </>
+        )}
         {selected && (
           <>
             <div style={{ height: 'var(--space-3)' }} />
@@ -152,7 +168,7 @@ export default function ConciergeTest() {
               disabled={busy}
               onChange={(e) => setQuestion(e.target.value)}
             />
-            <Button type="submit" variant="primary" loading={busy} disabled={!question.trim()}>
+            <Button type="submit" variant="primary" loading={busy} disabled={!question.trim() || !asTourist}>
               Send
             </Button>
           </form>

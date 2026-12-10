@@ -9,8 +9,12 @@
  *
  * This screen shows what is genuinely reachable today:
  *   GET /api/bookings/:slug/date-range   availability across a range
- *   GET /api/rentals/:slug/bookings      resource bookings, if the business uses rentals
- *   GET /api/services/:slug/bookings     resource bookings, if it uses services
+ *   GET /api/rentals/:slug/bookings      booking_events for ONE bookable resource
+ *   GET /api/services/:slug/bookings     the same table, reached through the services router
+ *
+ * Both of those take a bookable_resources slug (a unit, a boat), not a business
+ * slug, so the business's resources are listed first via the admin listing route
+ * and each one is asked for its own bookings.
  *
  * A true admin booking ledger needs an admin-scoped route over the platform
  * engine. That is tracked and not faked here.
@@ -50,22 +54,43 @@ export default function Bookings() {
     { initialData: [] },
   );
 
-  // Resource bookings only exist if the business is set up as a rental or
-  // service. A 404 here means "not that kind of business", not a failure.
+  // Resource bookings live under a bookable resource, not under the business, so
+  // ask the business for its resources first and then each resource for its
+  // bookings. A business with no resources simply has none to show.
   const resourceQuery = useAsync(
     async () => {
       if (!slug) return { rentals: [], services: [] };
-      const settle = async (path) => {
-        try {
-          return unwrapList(await api.get(path), ['bookings']);
-        } catch {
-          return [];
-        }
-      };
-      const [rentals, services] = await Promise.all([
-        settle(endpoints.bookings.rentalBookings(slug)),
-        settle(endpoints.bookings.serviceBookings(slug)),
-      ]);
+      let resources = [];
+      try {
+        const listing = await api.get(endpoints.bookingPlatform.listing(slug));
+        resources = unwrapList(listing?.capabilities?.resources, ['rows']);
+      } catch {
+        resources = [];
+      }
+      const targets = resources.filter((r) => r?.slug).slice(0, 25);
+      // Older data keyed a rental by the business slug itself; keep that working.
+      if (!targets.some((r) => r.slug === slug)) targets.push({ slug, name: null, resource_type: null });
+
+      const rentals = [];
+      const services = [];
+      await Promise.all(
+        targets.map(async (resource) => {
+          const isService = resource.resource_type === 'service';
+          try {
+            const rows = unwrapList(
+              await api.get(
+                isService ? endpoints.bookings.serviceBookings(resource.slug) : endpoints.bookings.rentalBookings(resource.slug),
+              ),
+              ['bookings'],
+            );
+            for (const row of rows) {
+              (isService ? services : rentals).push({ ...row, __resource: resource.name || resource.slug });
+            }
+          } catch {
+            // 404 = not a resource, 403 = not manageable: nothing to list.
+          }
+        }),
+      );
       return { rentals, services };
     },
     [slug],
@@ -241,6 +266,7 @@ export default function Bookings() {
                         header: 'Type',
                         render: (row) => <Badge tone="info">{row.__source}</Badge>,
                       },
+                      columns.text('__resource', 'Resource'),
                       columns.primary('guest_name', 'Guest', 'guest_email'),
                       columns.date('check_in_date', 'Check in'),
                       columns.date('check_out_date', 'Check out'),

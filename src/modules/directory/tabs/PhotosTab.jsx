@@ -2,7 +2,7 @@
  * Entity Editor → Photos.
  *
  * POST   /api/admin/gcr/entities/:slug/photos   add by URL
- * POST   /api/admin/gcr/upload-image            upload a file to entity-media
+ * POST   /api/admin/gcr/upload-image            upload a file to entity-media (also creates the photo row)
  * DELETE /api/admin/gcr/photos/:id              remove
  *
  * The legacy dashboard could only add photos by URL. The upload route exists
@@ -51,15 +51,12 @@ export default function PhotosTab({ slug, record, reload }) {
         const form = new FormData();
         form.append('image', file);
         form.append('entity_slug', slug);
-        // Returns { url, path } after storing in the entity-media bucket.
+        // The upload route stores the file in the entity-media bucket AND
+        // inserts the entity_photos row (it is given entity_slug), appended
+        // after the existing photos. Posting the photo again here made every
+        // upload appear twice in the gallery.
         const result = await api.upload(endpoints.entities.uploadImage(), form);
-        const url = result?.url;
-        if (!url) throw new Error('Upload succeeded but no URL was returned');
-        await api.post(endpoints.entities.photos(slug), {
-          url,
-          image_path: result.path || null,
-          sort_order: photos.length + added,
-        });
+        if (!result?.url) throw new Error('Upload succeeded but no URL was returned');
         added += 1;
       }
       toast.success(`${added} photo${added === 1 ? '' : 's'} uploaded.`);

@@ -20,12 +20,31 @@ import { endpoints } from '../../api/endpoints.js';
 import { columns, fields } from '../../lib/fields.jsx';
 import { GCR_PAGES } from '../directory/entitySchema.js';
 
+/** Pages a rail can sit on: the category pages plus the home page. */
+const RAIL_PAGES = [{ value: 'home', label: 'Home' }, ...GCR_PAGES];
+
+/**
+ * The API accepts exactly two rail types ('sponsored' | 'algorithm') and four
+ * algorithms; anything else is a 400. 'manual' is the old dashboard's word
+ * for 'sponsored' and is still read, never written.
+ */
+const RAIL_TYPES = [
+  { value: 'sponsored', label: 'Sponsored — pinned businesses' },
+  { value: 'algorithm', label: 'Algorithmic — filled automatically' },
+];
+const ALGORITHMS = [
+  { value: 'top_rated', label: 'Top rated' },
+  { value: 'near_you', label: 'Near you (needs the visitor\'s location)' },
+  { value: 'for_you', label: 'For you (needs a signed-in visitor)' },
+  { value: 'newest', label: 'Newest' },
+];
+
 const railSchema = {
   groups: [
     {
       title: 'Rail',
       fields: [
-        fields.select('page', 'Page', GCR_PAGES, {
+        fields.select('page', 'Page', RAIL_PAGES, {
           required: true,
           help: 'Which public page this rail appears on.',
         }),
@@ -37,17 +56,14 @@ const railSchema = {
     {
       title: 'Behaviour',
       fields: [
-        fields.select('rail_type', 'Rail type', [
-          { value: 'manual', label: 'Manual — pinned entities only' },
-          { value: 'algorithm', label: 'Algorithmic — filled automatically' },
-        ]),
-        fields.text('algorithm', 'Algorithm', {
-          placeholder: 'top_rated, newest, featured…',
+        fields.select('rail_type', 'Rail type', RAIL_TYPES, { required: true }),
+        fields.select('algorithm', 'Algorithm', ALGORITHMS, {
+          required: true,
           visible: (values) => values.rail_type === 'algorithm',
         }),
         fields.text('category', 'Category filter'),
-        fields.number('card_limit', 'Card limit', { min: 1, step: 1 }),
-        fields.sortOrder(),
+        fields.number('card_limit', 'Card limit', { min: 1, step: 1, omitWhenEmpty: true }),
+        { ...fields.sortOrder(), omitWhenEmpty: true },
         fields.bool('is_active', 'Active', { defaultValue: true }),
       ],
     },
@@ -55,7 +71,7 @@ const railSchema = {
 };
 
 const slotSchema = [
-  fields.sortOrder(),
+  { ...fields.sortOrder(), omitWhenEmpty: true },
   fields.text('badge_text', 'Badge text', { placeholder: 'New, Popular…' }),
   fields.bool('is_ad', 'Paid placement', { checkboxLabel: 'Mark as an ad' }),
   fields.datetime('starts_at', 'Starts at'),
@@ -82,6 +98,9 @@ export default function Rails() {
   );
 
   const saveRail = async (values) => {
+    // The algorithm field is hidden for sponsored rails, so it is not in
+    // `values`; send null so switching type does not leave a stale algorithm.
+    if (values.rail_type !== 'algorithm') values = { ...values, algorithm: null };
     if (editingRail?.id) await api.put(endpoints.rails.update(editingRail.id), values);
     else await api.post(endpoints.rails.create(), values);
     toast.success('Rail saved.');
@@ -108,7 +127,7 @@ export default function Rails() {
     <>
       <PageHeader
         title="Page rails"
-        description="The carousels on each public page. Manual rails hold pinned businesses; algorithmic rails fill themselves."
+        description="The carousels on each public page. Sponsored rails hold pinned businesses; algorithmic rails fill themselves."
         actions={
           <>
             <Button onClick={reload} disabled={loading}>Refresh</Button>
@@ -144,7 +163,7 @@ export default function Rails() {
                   row.rail_type === 'algorithm' ? (
                     <Badge tone="info">{row.algorithm || 'algorithmic'}</Badge>
                   ) : (
-                    <Badge>manual</Badge>
+                    <Badge>sponsored</Badge>
                   ),
               },
               columns.number('card_limit', 'Limit'),
@@ -182,7 +201,7 @@ export default function Rails() {
                 onChange={(e) => setPageFilter(e.target.value)}
               >
                 <option value="">All pages</option>
-                {GCR_PAGES.map((page) => (
+                {RAIL_PAGES.map((page) => (
                   <option key={page.value} value={page.value}>{page.label}</option>
                 ))}
               </select>
@@ -200,7 +219,7 @@ export default function Rails() {
         {editingRail && (
           <SchemaForm
             schema={railSchema}
-            initialValues={{ rail_type: 'manual', is_active: true, ...editingRail }}
+            initialValues={{ ...editingRail, rail_type: editingRail.rail_type === 'algorithm' ? 'algorithm' : 'sponsored', is_active: editingRail.is_active ?? true }}
             onSubmit={saveRail}
             onCancel={() => setEditingRail(null)}
             submitLabel={editingRail.id ? 'Save rail' : 'Create rail'}

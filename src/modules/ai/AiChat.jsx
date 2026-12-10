@@ -21,6 +21,7 @@ export default function AiChat() {
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
+  const [stub, setStub] = useState(false);
   const endRef = useRef(null);
 
   useEffect(() => {
@@ -38,11 +39,16 @@ export default function AiChat() {
 
     try {
       const response = await api.post(endpoints.ai.ask(), { question: text });
+      const answer = response?.answer || 'The API returned no answer.';
+      // POST /api/admin/gcr/ask is a placeholder that always answers "RAG search
+      // not yet implemented". Show it as what it is, not as an AI reply.
+      const placeholder = /not yet implemented/i.test(answer);
+      if (placeholder) setStub(true);
       setMessages((prev) => [
         ...prev,
         {
-          role: 'assistant',
-          text: response?.answer || 'The API returned no answer.',
+          role: placeholder ? 'error' : 'assistant',
+          text: answer,
           sources: response?.sources || [],
         },
       ]);
@@ -73,6 +79,17 @@ export default function AiChat() {
         Transcripts stay in this browser tab. The API has no chat-history route, so nothing is
         written server-side.
       </Notice>
+
+      {stub && (
+        <>
+          <div style={{ height: 'var(--space-3)' }} />
+          <Notice tone="warning" title="The knowledge-base search is not built on the API yet">
+            <code>POST /api/admin/gcr/ask</code> currently returns a fixed placeholder instead of
+            searching anything, so this screen cannot answer questions until that route is
+            implemented. The retrieval index it would read is also empty (see AI index / RAG).
+          </Notice>
+        </>
+      )}
 
       <div style={{ height: 'var(--space-4)' }} />
 

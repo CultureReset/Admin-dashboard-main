@@ -77,10 +77,12 @@ export default function Overview() {
         actions={
           <Button
             onClick={() => {
+              // Each tile shows its own error; swallow the rejection so a
+              // failed tile does not also raise an unhandled-rejection.
               reload();
-              claimsQuery.reload();
-              adsQuery.reload();
-              railsQuery.reload();
+              claimsQuery.reload().catch(() => {});
+              adsQuery.reload().catch(() => {});
+              railsQuery.reload().catch(() => {});
             }}
           >
             Refresh

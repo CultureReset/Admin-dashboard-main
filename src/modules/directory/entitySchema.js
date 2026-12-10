@@ -214,7 +214,10 @@ export const entityInfoSchema = {
     {
       title: 'Positioning',
       fields: [
-        fields.text('known_for', 'Known for', { span: 'full' }),
+        fields.tags('known_for', 'Known for', {
+          span: 'full',
+          help: 'A text[] on the entity row, one phrase per tag.',
+        }),
         fields.textarea('what_makes_it_different', 'What makes it different', { rows: 3 }),
         fields.tags('highlights', 'Highlights'),
         fields.tags('good_for', 'Good for'),
@@ -234,7 +237,10 @@ export const entitySeoSchema = {
           span: 'full',
           help: 'Stored as a text[] on the entity row.',
         }),
-        fields.text('known_for', 'Known for', { span: 'full' }),
+        fields.tags('known_for', 'Known for', {
+          span: 'full',
+          help: 'A text[] on the entity row, one phrase per tag.',
+        }),
         fields.textarea('description', 'Description', {
           rows: 5,
           help: 'Used as the meta description on the public page.',

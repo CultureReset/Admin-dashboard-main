@@ -10,7 +10,7 @@
  */
 
 import { useState } from 'react';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader } from '../../ui/primitives.jsx';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader } from '../../ui/primitives.jsx';
 import { useToast } from '../../ui/Toast.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { api, unwrapList } from '../../api/client.js';
@@ -51,12 +51,21 @@ function ReportRow({ report, onResolve, busy }) {
           onChange={(e) => setNote(e.target.value)}
           aria-label="Resolution note"
         />
-        <Button size="sm" variant="success" disabled={busy} onClick={() => onResolve(report, 'actioned', note)}>
-          Actioned
-        </Button>
-        <Button size="sm" variant="danger" disabled={busy} onClick={() => onResolve(report, 'dismissed', note)}>
-          Dismiss
-        </Button>
+        {report.status !== 'actioned' && (
+          <Button size="sm" variant="success" disabled={busy} onClick={() => onResolve(report, 'actioned', note)}>
+            Actioned
+          </Button>
+        )}
+        {report.status !== 'dismissed' && (
+          <Button size="sm" variant="danger" disabled={busy} onClick={() => onResolve(report, 'dismissed', note)}>
+            Dismiss
+          </Button>
+        )}
+        {!isOpen && (
+          <Button size="sm" disabled={busy} onClick={() => onResolve(report, 'open', '')}>
+            Reopen
+          </Button>
+        )}
       </div>
     </li>
   );
@@ -107,7 +116,14 @@ export default function Moderation() {
       />
       <Card title={`${STATUSES.find((s) => s.value === status)?.label} reports`}>
         {loading && <LoadingBlock />}
-        {error && <ErrorState error={error} onRetry={reload} />}
+        {error?.status === 503 && (
+          <Notice tone="warning" title="Moderation tables not migrated">
+            The API answered 503 <code className="mono">moderation_unavailable</code>: apply{' '}
+            <code className="mono">sql/2026-12-10-m-moderation.sql</code> on gcr-api-clean to create{' '}
+            <code className="mono">content_reports</code>. Until then reports cannot be listed.
+          </Notice>
+        )}
+        {error && error.status !== 503 && <ErrorState error={error} onRetry={reload} />}
         {!loading && !error && reports.length === 0 && (
           <EmptyState icon="🚩" title={`No ${status === 'all' ? '' : status + ' '}reports`} description="Nothing in this queue." />
         )}
