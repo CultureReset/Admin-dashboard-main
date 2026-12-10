@@ -11,7 +11,7 @@
  */
 
 import { useState } from 'react';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader } from '../../ui/primitives.jsx';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { Modal, useConfirm } from '../../ui/Modal.jsx';
 import { useToast } from '../../ui/Toast.jsx';
