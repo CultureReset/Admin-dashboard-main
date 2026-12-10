@@ -11,6 +11,8 @@
  */
 
 import { useMemo, useState } from 'react';
+// The shared list styles (.sec-editor__*) otherwise only load once Menu Builder has been opened.
+import '../../components/SectionedItemsEditor.css';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { SchemaForm } from '../../ui/SchemaForm.jsx';
@@ -107,8 +109,19 @@ export default function Offerings() {
       toast.warning('Pick a business first.');
       return;
     }
-    if (editing.id) await api.put(endpoints.bookingPlatform.offering(editing.id), payload);
-    else await api.post(endpoints.bookingPlatform.offerings(), payload);
+    // An unset number arrives as null. Sent as-is on create it overrides the
+    // column default (sort_order, capacity) instead of leaving it to apply, and a
+    // NOT NULL column rejects the whole save — so create omits blanks. An edit
+    // keeps nulls (clearing a price is legitimate) except sort_order.
+    if (editing.id) {
+      if (payload.sort_order == null) delete payload.sort_order;
+      await api.put(endpoints.bookingPlatform.offering(editing.id), payload);
+    } else {
+      for (const key of Object.keys(payload)) {
+        if (payload[key] === null || payload[key] === '') delete payload[key];
+      }
+      await api.post(endpoints.bookingPlatform.offerings(), payload);
+    }
     toast.success(`${values.name} saved.`);
     setEditing(null);
     await reload();
@@ -314,8 +327,14 @@ function PriceList({ offering, confirm }) {
   const prices = data || [];
 
   const save = async (values) => {
-    if (editing.id) await api.put(endpoints.bookingPlatform.offeringPrice(editing.id), values);
-    else await api.post(endpoints.bookingPlatform.offeringPrices(offering.id), values);
+    // Blank numbers are omitted so the column defaults apply (a null sort_order
+    // or min_qty can violate a NOT NULL default).
+    const body = { ...values };
+    for (const key of ['sort_order', 'min_qty', 'max_qty']) {
+      if (body[key] == null || body[key] === '') delete body[key];
+    }
+    if (editing.id) await api.put(endpoints.bookingPlatform.offeringPrice(editing.id), body);
+    else await api.post(endpoints.bookingPlatform.offeringPrices(offering.id), body);
     toast.success('Price saved.');
     setEditing(null);
     await reload();

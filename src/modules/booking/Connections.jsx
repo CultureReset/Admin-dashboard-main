@@ -17,6 +17,8 @@
  */
 
 import { useMemo, useState } from 'react';
+// The shared list styles (.sec-editor__*) otherwise only load once Menu Builder has been opened.
+import '../../components/SectionedItemsEditor.css';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { SchemaForm } from '../../ui/SchemaForm.jsx';
@@ -43,6 +45,7 @@ export default function Connections() {
   const [editingTool, setEditingTool] = useState(null);
   const [connectFor, setConnectFor] = useState(null);
   const [busy, setBusy] = useState(null);
+  const [toolSearch, setToolSearch] = useState('');
   const [confirm, confirmElement] = useConfirm();
 
   const statusQuery = useAsync(
@@ -74,6 +77,18 @@ export default function Connections() {
     ? catalogQuery.data.categories
     : [];
   const connections = connectionsQuery.data || [];
+  // The catalogue includes unlisted tools (and runs past a thousand rows once
+  // synced), so "offered" counts only the listed ones.
+  const listedTools = useMemo(() => tools.filter((t) => t.is_active !== false), [tools]);
+  const connectChoices = useMemo(() => {
+    const needle = toolSearch.trim().toLowerCase();
+    const matched = needle
+      ? listedTools.filter((t) =>
+          `${t.name || ''} ${t.tool_id || ''} ${t.cat || ''}`.toLowerCase().includes(needle),
+        )
+      : listedTools;
+    return matched;
+  }, [listedTools, toolSearch]);
 
   const toolSchema = useMemo(
     () => ({
@@ -242,7 +257,7 @@ export default function Connections() {
       )}
 
       <div className="grid-auto" style={{ marginBottom: 'var(--space-5)' }}>
-        <Stat label="Tools offered" value={catalogQuery.loading ? '…' : tools.length} tone="primary" />
+        <Stat label="Tools offered" value={catalogQuery.loading ? '…' : listedTools.length} tone="primary" hint={tools.length !== listedTools.length ? `${tools.length} in the catalog` : undefined} />
         <Stat label="Connected" value={connectionsQuery.loading ? '…' : connected} tone="success" />
         <Stat
           label="Awaiting authorisation"
@@ -435,7 +450,10 @@ export default function Connections() {
 
       <Modal
         open={Boolean(connectFor)}
-        onClose={() => setConnectFor(null)}
+        onClose={() => {
+          setConnectFor(null);
+          setToolSearch('');
+        }}
         size="lg"
         title="Connect a tool"
         description={connectFor ? `Authorising on behalf of ${connectFor}.` : undefined}
@@ -447,9 +465,20 @@ export default function Connections() {
             description="Add tools to the catalog first."
           />
         ) : (
-          <ul className="sec-editor__items">
-            {tools
-              .filter((t) => t.is_active !== false)
+          <>
+          <input
+            className="ui-input"
+            type="search"
+            value={toolSearch}
+            placeholder={`Search ${listedTools.length} tools…`}
+            aria-label="Search tools"
+            style={{ marginBottom: 'var(--space-3)' }}
+            onChange={(e) => setToolSearch(e.target.value)}
+          />
+          {connectChoices.length === 0 && <p className="muted">No tool matches that search.</p>}
+          <ul className="sec-editor__items" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+            {connectChoices
+              .slice(0, 100)
               .map((tool) => {
                 const already = connections.find(
                   (c) => c.tool_id === tool.tool_id && c.entity_slug === connectFor,
@@ -481,6 +510,12 @@ export default function Connections() {
                 );
               })}
           </ul>
+          {connectChoices.length > 100 && (
+            <p className="muted" style={{ marginTop: 'var(--space-2)' }}>
+              Showing the first 100 of {connectChoices.length}. Search to narrow it down.
+            </p>
+          )}
+          </>
         )}
       </Modal>
 

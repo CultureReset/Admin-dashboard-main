@@ -11,6 +11,8 @@
  */
 
 import { useState } from 'react';
+// The shared list styles (.sec-editor__*) otherwise only load once Menu Builder has been opened.
+import '../../components/SectionedItemsEditor.css';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Badge } from '../../ui/primitives.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -65,7 +67,7 @@ function ThreadDetail({ thread, onBack }) {
               <div className="sec-editor__itembody">
                 <div className="sec-editor__itemname">
                   <Badge tone={m.direction === 'inbound' ? 'info' : 'neutral'}>
-                    {m.direction === 'inbound' ? 'Customer' : m.sender_name || 'Business'}
+                    {m.direction === 'inbound' ? 'Customer' : m.sender_name || m.author || 'Business'}
                   </Badge>
                   {m.status && <Badge tone="neutral">{m.status}</Badge>}
                 </div>

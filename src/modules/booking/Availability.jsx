@@ -134,8 +134,13 @@ export default function Availability() {
   }, [rows]);
 
   const save = async (values) => {
+    // An untouched blank number stays '' in the form, which a numeric column
+    // rejects. Blank capacity means "unknown" (null); blank booked means none.
+    const blank = (v) => v === '' || v == null;
     await api.put(endpoints.bookingPlatform.availability(), {
       ...values,
+      total_capacity: blank(values.total_capacity) ? null : Number(values.total_capacity),
+      booked_count: blank(values.booked_count) ? 0 : Number(values.booked_count),
       entity_slug: editing.entity_slug,
       resource_id: editing.resource_id ?? undefined,
       // Blank means "derive it"; the API only computes when it's undefined, and

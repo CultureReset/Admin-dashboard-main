@@ -31,7 +31,7 @@ const postSchema = {
           required: true,
           help: 'Use the scraper below to fill this in automatically.',
         }),
-        fields.select('card_type', 'Card type', CARD_TYPES),
+        fields.select('card_type', 'Card type', CARD_TYPES, { defaultValue: 'post' }),
         fields.url('post_url', 'Post URL', {
           span: 2,
           help: 'Identifies the post, so it cannot be changed after saving — add it again instead.',
@@ -143,6 +143,21 @@ export default function Social() {
           columns.dateTime('post_date', 'Posted'),
         ]}
         formSchema={postSchema}
+        // A blank select/URL/image arrives as '' and the API only applies its
+        // own defaults (card_type 'post', no image) to a missing field, so '' was
+        // being stored as a literal empty card_type on every new post.
+        fromFormValues={(values, editing) => {
+          const body = { ...values };
+          // On edit a blank caption/image is a deliberate clear; only card_type
+          // (never blank on purpose) is dropped there.
+          const keys = editing?.id
+            ? ['card_type']
+            : ['card_type', 'image_url', 'post_url', 'caption', 'post_date'];
+          for (const key of keys) {
+            if (body[key] === '' || body[key] === null) delete body[key];
+          }
+          return body;
+        }}
         initialSort={{ key: 'post_date', direction: 'desc' }}
       />
 
