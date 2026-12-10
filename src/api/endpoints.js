@@ -765,15 +765,12 @@ export const endpoints = {
     industryCalendar: () => `${ADMIN}/platform/industry-calendar`,
 
     /**
-     * Structured listing data, in real tables named after the thing rather
-     * than the industry — `units.bedrooms`, `vessels.length_ft`,
-     * `spaces.seated_capacity`. ANY slug can use ANY of them: a marina that
-     * runs charters, rents pontoons and has a private deck uses vessels,
-     * trips, gear and spaces, all the same tables a hotel would use.
-     *
-     * Tables in `sql/capability_tables.sql`; `routes/capabilities.js` maps the
-     * columns so a form and a search generate themselves, and a build-time
-     * check fails if the map ever names a column the SQL does not create.
+     * Structured listing data on the LIVE tables: entity_operations,
+     * bookable_resources (capability key `resources`) and vessels, plus the
+     * plain-text lists entity_amenities and fish_species.
+     * `routes/capabilities.js` maps the columns so a form and a search
+     * generate themselves. `catalog` and `rowAmenities` are kept for the
+     * route table but the live schema has no catalog, so no screen calls them.
      */
     /** Which capabilities exist, and which to open first for a business. */
     capabilities: (slug) =>

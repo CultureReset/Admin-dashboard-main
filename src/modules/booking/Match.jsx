@@ -38,7 +38,7 @@ function isoDay(offset = 0) {
 const prettify = (v) => String(v).replace(/_/g, ' ');
 
 export default function Match() {
-  const [capability, setCapability] = useState('units');
+  const [capability, setCapability] = useState('resources');
   const [from, setFrom] = useState(() => isoDay(1));
   const [to, setTo] = useState(() => isoDay(3));
   const [useDates, setUseDates] = useState(true);
@@ -53,18 +53,6 @@ export default function Match() {
     [],
     { initialData: null },
   );
-
-  // Catalog-backed filters (amenities, species, activities) get their options
-  // from the database, not from the column map.
-  const amenityQuery = useAsync(async () => api.get(endpoints.bookingPlatform.catalog('amenities')), [], { initialData: null });
-  const speciesQuery = useAsync(async () => api.get(endpoints.bookingPlatform.catalog('species')), [], { initialData: null });
-  const activityQuery = useAsync(async () => api.get(endpoints.bookingPlatform.catalog('activities')), [], { initialData: null });
-
-  const catalogs = useMemo(() => ({
-    amenities: (amenityQuery.data?.groups || []).flatMap((g) => g.items.map((i) => ({ value: i.id, label: i.label, group: g.category }))),
-    species: (speciesQuery.data?.rows || []).map((i) => ({ value: i.id, label: i.label, group: i.category })),
-    activities: (activityQuery.data?.rows || []).map((i) => ({ value: i.id, label: i.label, group: i.category })),
-  }), [amenityQuery.data, speciesQuery.data, activityQuery.data]);
 
   const allCapabilities = useMemo(
     () => (Array.isArray(metaQuery.data?.capabilities) ? metaQuery.data.capabilities : []),
@@ -182,7 +170,7 @@ export default function Match() {
         </p>
         <p style={{ marginTop: 8 }}>
           Every filter is a real comparison on a real column —
-          <code className="mono"> units.bedrooms &gt;= 2</code>,
+          <code className="mono"> resources.bedrooms &gt;= 2</code>,
           <code className="mono"> vessels.length_ft &gt;= 45</code>. No industry is named anywhere: a
           filter on vessels finds any business with a vessel that long, whatever the directory
           calls it. A business with nothing filled in cannot be matched; its Listing Data tab
@@ -204,6 +192,7 @@ export default function Match() {
             {allCapabilities.map((c) => (
               <option key={c.key} value={c.key}>{c.label}</option>
             ))}
+            <option value="entity">Amenities &amp; species</option>
           </select>
           <input
             className="ui-input"
@@ -240,7 +229,7 @@ export default function Match() {
 
       {searchable.length > 0 && (
         <Card
-          title={`${allCapabilities.find((c) => c.key === capability)?.label || capability} — what can they ask for?`}
+          title={`${allCapabilities.find((c) => c.key === capability)?.label || (capability === 'entity' ? 'Amenities & species' : capability)} — what can they ask for?`}
           subtitle="Leave anything blank. Filters from other groups stay active — switch groups and add more."
           actions={
             activeFilters > 0 && (
@@ -261,7 +250,6 @@ export default function Match() {
                 field={field}
                 value={filters[field.id]}
                 onChange={(v) => setFilter(field.id, v)}
-                catalog={field.type === 'catalog' ? catalogs[field.catalog] : undefined}
               />
             ))}
           </div>
@@ -281,7 +269,6 @@ export default function Match() {
               value={ran.described ?? '—'}
               hint={ran.described == null ? 'no filters applied' : undefined}
             />
-            <Stat label="In this industry" value={ran.in_industry ?? 0} />
             {ran.coverage && (
               <Stat
                 label="Coverage"
@@ -315,7 +302,7 @@ export default function Match() {
                   icon="🔍"
                   title="Nothing matches"
                   description={
-                    ran.reason === 'no listing matches the description'
+                    ran.reason === 'nothing matches the description'
                       ? 'No row matches those columns. Either nothing fits, or the businesses that do have not filled their listing data in.'
                       : 'Listings fit the description, but none is free on those dates.'
                   }
@@ -401,8 +388,8 @@ export default function Match() {
       {!ran && !error && (
         <Card>
           <p className="muted">
-            Set what they are looking for and press Search. With no filters you get everything in
-            the industry that is free on those dates.
+            Set what they are looking for and press Search. With no filters you get every active
+            business that is free on those dates.
           </p>
         </Card>
       )}
@@ -411,7 +398,7 @@ export default function Match() {
 }
 
 /** One filter, rendered from its blueprint descriptor. */
-function FilterControl({ field, value, onChange, catalog }) {
+function FilterControl({ field, value, onChange }) {
   const hint =
     field.search === 'min' ? 'at least'
       : field.search === 'max' ? 'at most'
@@ -428,13 +415,29 @@ function FilterControl({ field, value, onChange, catalog }) {
     );
   }
 
-  // A catalog-backed filter (amenities, species) renders the same chip row as
-  // an enum, but its options are rows rather than strings.
-  const options = catalog
-    ? catalog
-    : (field.suggestions || []).map((o) => ({ value: o, label: prettify(o) }));
+  // Amenities and species are plain text on the live tables (no catalog), so
+  // they are typed, comma separated, and matched exactly (case-sensitive).
+  if (field.type === 'catalog') {
+    const text = Array.isArray(value) ? value.join(', ') : '';
+    return (
+      <div className="ui-field">
+        <label className="ui-field__label" htmlFor={`match-${field.id}`}>
+          {field.label} <span className="faint">(must have all, exact spelling)</span>
+        </label>
+        <input
+          id={`match-${field.id}`}
+          className="ui-input"
+          value={text}
+          placeholder="e.g. Pool, Wifi"
+          onChange={(e) => onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean))}
+        />
+      </div>
+    );
+  }
 
-  if (catalog || field.suggestions) {
+  const options = (field.suggestions || []).map((o) => ({ value: o, label: prettify(o) }));
+
+  if (field.suggestions) {
     const selected = Array.isArray(value) ? value : value ? [value] : [];
     return (
       <div className="ui-field">

@@ -1,25 +1,23 @@
 /**
- * Structured listing data for one business — the capability tables.
+ * Structured listing data for one business, on the REAL live tables.
  *
- * A capability is a THING a business can have: units, vessels, trips, gear,
- * packages, spaces, plus one row of operating details. Not an industry.
+ *   operations -> entity_operations   (one row per business)
+ *   resources  -> bookable_resources  (units, rentals, bookable services)
+ *   vessels    -> vessels
+ *   amenities  -> entity_amenities    (plain text, read-only here)
+ *   species    -> fish_species        (edited through the profile-rows route)
  *
- *   ANY business can use ANY capability.
+ * Every form is built from the column map the API serves
+ * (gcr-api-clean/routes/capabilities.js, checked against a live-schema
+ * snapshot by `npm run check:columns` there).
  *
- * That is the whole point and it is why this screen offers all of them to
- * everyone. A marina that runs charters, rents pontoons, lends bikes and has a
- * dockside deck fills in vessels, trips, gear and spaces — the same four tables
- * a hotel would use for its own vessel, its own sunset cruise, its own bikes and
- * its own ballroom. Nothing is hidden because of what the directory calls the
- * business; the suggested set only decides what is open on arrival.
- *
- * Every form is built from the column map the API serves, and a build-time
- * check in gcr-api-clean fails if that map ever names a column the SQL does
- * not create. No jsonb, no key/value rows, no comma-separated lists.
+ * KNOWN API LIMIT: GET /listing/:slug orders multi-row capabilities by a
+ * `sort_order` column the live tables do not have, so it returns them empty.
+ * Writes (POST/PATCH/DELETE) are unaffected. The screen says so when it sees
+ * an empty list rather than pretending nothing exists.
  *
  * GET  /api/admin/platform/listing/:slug
  * GET  /api/admin/platform/capabilities?slug=
- * GET  /api/admin/platform/catalog/:name
  * PUT  /api/admin/platform/listing/:slug/operations
  * POST /api/admin/platform/listing/:slug/:capability
  */
@@ -54,6 +52,7 @@ function toFormField(column) {
     case 'decimal': return f.number(column.name, column.label, { min: 0, step: column.step || 0.01, ...extra });
     case 'bool': return f.bool(column.name, column.label, extra);
     case 'time': return f.time(column.name, column.label, extra);
+    case 'date': return f.date(column.name, column.label, extra);
     default:
       if (column.long) return f.textarea(column.name, column.label, extra);
       // `suggestions` are a hint, not a constraint — the API stores whatever
@@ -85,7 +84,7 @@ function toValues(columns, record) {
   const out = {};
   for (const column of columns) {
     const v = record ? record[column.name] : undefined;
-    if (v === undefined || v === null) out[column.name] = column.type === 'bool' ? false : '';
+    if (v === undefined || v === null) out[column.name] = column.type === 'bool' ? (record ? false : column.default === true) : '';
     else if (column.type === 'time' && typeof v === 'string') out[column.name] = v.slice(0, 5);
     else out[column.name] = v;
   }
@@ -102,6 +101,13 @@ function toRecord(columns, values) {
   return out;
 }
 
+/** Live tables need a NOT NULL slug the form does not ask for. */
+function withSlug(record) {
+  if (record.slug || !record.name) return record;
+  const base = String(record.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'item';
+  return { ...record, slug: `${base}-${Math.random().toString(36).slice(2, 6)}` };
+}
+
 export default function AttributesPanel({ slug }) {
   const [open, setOpen] = useState(null);   // which capability is expanded
 
@@ -114,12 +120,6 @@ export default function AttributesPanel({ slug }) {
   const meta = useAsync(
     async () => (slug ? api.get(endpoints.bookingPlatform.capabilities(slug)) : null),
     [slug],
-    { initialData: null },
-  );
-
-  const amenities = useAsync(
-    async () => api.get(endpoints.bookingPlatform.catalog('amenities')),
-    [],
     { initialData: null },
   );
 
@@ -150,16 +150,11 @@ export default function AttributesPanel({ slug }) {
 
   return (
     <>
-      <Notice tone="info" title="Any business can use any of these">
+      <Notice tone="info" title="Live listing tables">
         <p>
-          These are things a business <em>has</em> — units, vessels, trips, gear, packages, spaces —
-          not industries. A marina that runs charters, rents pontoons, lends bikes and has a
-          dockside deck fills in four of them. Nothing is hidden because of what the directory
-          calls it.
-        </p>
-        <p style={{ marginTop: 8 }}>
-          Every field is a real typed column. Try them in{' '}
-          <Link to="/booking/match">Find a Match</Link>.
+          Operating details (<code>entity_operations</code>), bookable resources
+          (<code>bookable_resources</code>) and vessels (<code>vessels</code>). Any business can
+          fill in any of them. Try them in <Link to="/booking/match">Find a Match</Link>.
         </p>
       </Notice>
 
@@ -203,7 +198,6 @@ export default function AttributesPanel({ slug }) {
             slug={slug}
             capability={c}
             state={data.capabilities[c.key]}
-            amenityCatalog={amenities.data}
             onChanged={reload}
           />
         ))}
@@ -214,7 +208,6 @@ export default function AttributesPanel({ slug }) {
         slug={slug}
         lists={meta.data.entity_lists || []}
         values={data.lists || {}}
-        onChanged={reload}
       />
 
       {data.children?.length > 0 && (
@@ -246,7 +239,7 @@ export default function AttributesPanel({ slug }) {
 }
 
 /** One capability: its single row, or its list of rows. */
-function CapabilityEditor({ slug, capability, state, amenityCatalog, onChanged }) {
+function CapabilityEditor({ slug, capability, state, onChanged }) {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -262,7 +255,7 @@ function CapabilityEditor({ slug, capability, state, amenityCatalog, onChanged }
   };
 
   const add = async (values) => {
-    await api.post(endpoints.bookingPlatform.listingRows(slug, capability.key), toRecord(columns, values));
+    await api.post(endpoints.bookingPlatform.listingRows(slug, capability.key), withSlug(toRecord(columns, values)));
     toast.success(`Added to ${capability.table}.`);
     setAdding(false);
     onChanged();
@@ -333,7 +326,15 @@ function CapabilityEditor({ slug, capability, state, amenityCatalog, onChanged }
             </div>
           )}
           {rows.length === 0 && !adding ? (
-            <p className="muted">Nothing here yet.</p>
+            <>
+              <p className="muted">Nothing loaded.</p>
+              <Notice tone="warning" title="This list may be empty only because the API cannot read it">
+                <p>
+                  GET /listing/:slug orders by <code>sort_order</code>, which {capability.table} does not have, so
+                  existing rows do not come back. Adding, editing and removing still write to {capability.table}.
+                </p>
+              </Notice>
+            </>
           ) : (
             <DataTable
               columns={[
@@ -376,65 +377,83 @@ function CapabilityEditor({ slug, capability, state, amenityCatalog, onChanged }
         </div>
       </Card>
 
-      {/* Amenities and children hang off a specific row, so they only make
-          sense once one is selected. */}
-      {rows.map((row) => (
-        <RowExtras
-          key={row.id}
-          slug={slug}
-          capability={capability}
-          row={row}
-          chosen={state?.amenities?.[row.id] || []}
-          children={state?.children?.[row.id] || {}}
-          amenityCatalog={amenityCatalog}
-          onChanged={onChanged}
-        />
-      ))}
     </>
   );
 }
 
-/** Amenities and child rows for one boat, unit or space. */
-function RowExtras({ capability, row, chosen, children, amenityCatalog, onChanged }) {
+/**
+ * Amenities and target species attached to the business itself.
+ *
+ * Both are plain text on live tables. The API's replace-everything list writer
+ * would wipe entity_amenities.category (2,946 of 3,072 rows have one) and every
+ * regulation column on fish_species, so neither is written through it:
+ * amenities are shown read-only, species go through the per-row profile route.
+ */
+function EntityLists({ slug, lists, values }) {
+  return (
+    <>
+      {lists.map((list) =>
+        list.key === 'species' ? (
+          <SpeciesCard key={list.key} slug={slug} />
+        ) : (
+          <Card
+            key={list.key}
+            title={`${list.label} — the business itself`}
+            subtitle={`Plain text rows in ${list.join}. Read-only here.`}
+          >
+            {(values[list.key] || []).length === 0 ? (
+              <p className="muted">None recorded.</p>
+            ) : (
+              <div className="row-wrap" style={{ gap: 4 }}>
+                {[...new Set(values[list.key])].map((v) => (
+                  <Badge key={v} tone="neutral">{v}</Badge>
+                ))}
+              </div>
+            )}
+            <p className="muted" style={{ marginTop: 'var(--space-3)', fontSize: 12 }}>
+              Editing needs a per-row API route for entity_amenities (see the handoff report); the
+              replace-all list writer would discard each row&apos;s category.
+            </p>
+          </Card>
+        ),
+      )}
+    </>
+  );
+}
+
+function SpeciesCard({ slug }) {
   const toast = useToast();
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [addingTo, setAddingTo] = useState(null);
-  const has = new Set(chosen);
+  const rows = useAsync(
+    async () => {
+      const res = await api.get(endpoints.profile.rows(slug, 'fish-species'));
+      return Array.isArray(res) ? res : res?.rows || [];
+    },
+    [slug],
+    { initialData: [] },
+  );
 
-  const hasExtras = capability.amenities || (capability.children || []).length > 0;
-  if (!hasExtras) return null;
-
-  const toggle = async (amenityId) => {
-    const next = new Set(has);
-    if (next.has(amenityId)) next.delete(amenityId); else next.add(amenityId);
+  const add = async (e) => {
+    e.preventDefault();
+    const species = name.trim();
+    if (!species) return;
     setBusy(true);
     try {
-      await api.put(endpoints.bookingPlatform.rowAmenities(capability.key, row.id), { amenity_ids: [...next] });
-      onChanged();
+      await api.post(endpoints.profile.rows(slug, 'fish-species'), { species });
+      setName('');
+      rows.reload();
     } catch (err) {
-      toast.error(err.message, 'Could not save');
+      toast.error(err.message, 'Could not add');
     } finally {
       setBusy(false);
     }
   };
 
-  const addChild = async (child, values) => {
-    const record = {};
-    for (const c of child.columns) {
-      const v = values[c.name];
-      if (v !== '' && v !== undefined) record[c.name] = v;
-    }
-    await api.post(endpoints.bookingPlatform.rowChildren(capability.key, row.id, child.table), record);
-    toast.success(`Added to ${child.table}.`);
-    setAddingTo(null);
-    onChanged();
-  };
-
-  const removeChild = async (child, kid) => {
+  const remove = async (row) => {
     try {
-      await api.del(endpoints.bookingPlatform.childRow(child.table, kid.id));
-      toast.success('Removed.');
-      onChanged();
+      await api.del(endpoints.profile.row('fish-species', row.id));
+      rows.reload();
     } catch (err) {
       toast.error(err.message, 'Could not remove');
     }
@@ -443,148 +462,30 @@ function RowExtras({ capability, row, chosen, children, amenityCatalog, onChange
   return (
     <>
       <div style={{ height: 'var(--space-4)' }} />
-      <Card title={row.name || `${capability.label.replace(/s$/, '')} details`} subtitle={`For this row only`}>
-        {capability.amenities && (
-          <div style={{ marginBottom: 'var(--space-4)' }}>
-            <div className="ui-form__legend" style={{ marginBottom: 6 }}>
-              Amenities {busy && <Badge tone="info">saving…</Badge>}
-            </div>
-            {(amenityCatalog?.groups || []).map((group) => (
-              <div key={group.category} style={{ marginBottom: 'var(--space-3)' }}>
-                <div className="ui-field__label">{prettify(group.category)}</div>
-                <div className="row-wrap" style={{ gap: 4 }}>
-                  {group.items.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      disabled={busy}
-                      className={`ui-multi__chip ${has.has(a.id) ? 'is-active' : ''}`}
-                      onClick={() => toggle(a.id)}
-                    >
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {(capability.children || []).map((child) => {
-          const kids = children[child.table] || [];
-          return (
-            <div key={child.table} style={{ marginTop: 'var(--space-4)' }}>
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div className="ui-form__legend">{child.label}</div>
-                <Button size="sm" onClick={() => setAddingTo(addingTo === child.table ? null : child.table)}>
-                  {addingTo === child.table ? 'Cancel' : 'Add'}
-                </Button>
-              </div>
-              {addingTo === child.table && (
-                <div style={{ marginBottom: 'var(--space-3)' }}>
-                  <SchemaForm
-                    schema={toSchema(child.columns)}
-                    submitLabel="Add"
-                    onSubmit={(values) => addChild(child, values)}
-                    onCancel={() => setAddingTo(null)}
-                  />
-                </div>
-              )}
-              {kids.length === 0 ? (
-                <p className="muted">None.</p>
-              ) : (
-                <div className="row-wrap" style={{ gap: 6 }}>
-                  {kids.map((kid, i) => (
-                    <span key={kid.id ?? i} className="row" style={{ gap: 4, alignItems: 'center' }}>
-                      <Badge tone="info">
-                        {child.columns.map((c) => kid[c.name]).filter(Boolean).map(prettify).join(' · ')}
-                      </Badge>
-                      {!child.no_id && (
-                        <Button size="sm" variant="link" onClick={() => removeChild(child, kid)}>×</Button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <Card title="Target species — the business itself" subtitle="Rows in fish_species (season, limits and methods are kept).">
+        {rows.loading && !rows.data?.length && <LoadingBlock />}
+        {rows.error && <ErrorState error={rows.error} onRetry={rows.reload} />}
+        {!rows.loading && !rows.error && (rows.data || []).length === 0 && <p className="muted">None recorded.</p>}
+        <div className="row-wrap" style={{ gap: 6 }}>
+          {(rows.data || []).map((r) => (
+            <span key={r.id} className="row" style={{ gap: 4, alignItems: 'center' }}>
+              <Badge tone="info">{r.species}{r.season ? ` · ${r.season}` : ''}</Badge>
+              <Button size="sm" variant="link" onClick={() => remove(r)} aria-label={`Remove ${r.species}`}>×</Button>
+            </span>
+          ))}
+        </div>
+        <form className="row-wrap" style={{ gap: 6, marginTop: 'var(--space-3)' }} onSubmit={add}>
+          <input
+            className="ui-input"
+            style={{ width: 'auto', minWidth: 180 }}
+            value={name}
+            placeholder="Add a species, e.g. Red snapper"
+            aria-label="Species"
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Button type="submit" size="sm" loading={busy} disabled={!name.trim()}>Add</Button>
+        </form>
       </Card>
-    </>
-  );
-}
-
-/** Amenities, species and activities attached to the business itself. */
-function EntityLists({ slug, lists, values, onChanged }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(null);
-
-  return (
-    <>
-      {lists.map((list) => (
-        <EntityListCard
-          key={list.key}
-          slug={slug}
-          list={list}
-          chosen={values[list.key] || []}
-          busy={busy === list.key}
-          onSave={async (ids) => {
-            setBusy(list.key);
-            try {
-              await api.put(endpoints.bookingPlatform.listingList(slug, list.key), { ids });
-              onChanged();
-            } catch (err) {
-              toast.error(err.message, 'Could not save');
-            } finally {
-              setBusy(null);
-            }
-          }}
-        />
-      ))}
-    </>
-  );
-}
-
-function EntityListCard({ list, chosen, busy, onSave }) {
-  const catalog = useAsync(
-    async () => api.get(endpoints.bookingPlatform.catalog(list.catalog)),
-    [list.catalog],
-    { initialData: null },
-  );
-  const has = new Set(chosen);
-
-  return (
-    <>
-      <Card
-        title={`${list.label} — the business itself`}
-        subtitle={`Rows in ${list.join}. A catalog and a join, never free text.`}
-        actions={busy && <Badge tone="info">saving…</Badge>}
-      >
-        {catalog.loading && <LoadingBlock />}
-        {(catalog.data?.groups || []).map((group) => (
-          <div key={group.category} style={{ marginBottom: 'var(--space-3)' }}>
-            <div className="ui-field__label">{prettify(group.category)}</div>
-            <div className="row-wrap" style={{ gap: 4 }}>
-              {group.items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={busy}
-                  className={`ui-multi__chip ${has.has(item.id) ? 'is-active' : ''}`}
-                  onClick={() => {
-                    const next = new Set(has);
-                    if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
-                    onSave([...next]);
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </Card>
-      <div style={{ height: 'var(--space-4)' }} />
     </>
   );
 }
