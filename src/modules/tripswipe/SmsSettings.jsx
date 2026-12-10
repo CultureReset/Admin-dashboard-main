@@ -1,8 +1,8 @@
 /**
  * SMS provider settings.
  *
- * /api/admin/sms-config is called by the legacy dashboard but is not in
- * gcr-api-clean, so this reports the gap.
+ * Stored under platform_settings key sms_config (GET/PUT /api/admin/settings/sms_config).
+ * The public GET /api/admin/sms-config exposes only the popup_* fields.
  *
  * Sending works today through /api/sms/send and the blast routes, which read
  * their provider credentials from the API's environment.
@@ -13,6 +13,9 @@ import { PageHeader, Notice } from '../../ui/primitives.jsx';
 import { ConfigCard } from '../../components/ConfigCard.jsx';
 import { endpoints } from '../../api/endpoints.js';
 import { fields } from '../../lib/fields.jsx';
+import { preserveUnknownKeys } from './preserveConfig.js';
+
+const preserve = preserveUnknownKeys();
 
 const schema = {
   groups: [
@@ -25,6 +28,15 @@ const schema = {
         fields.bool('enabled', 'Sending enabled'),
         fields.text('sender_id', 'Sender ID', { placeholder: 'Shown as the sender' }),
         fields.tel('from_number', 'From number'),
+      ],
+    },
+    {
+      title: 'Text-me prompt (Trip Swipe site)',
+      description: 'Served publicly by GET /api/admin/sms-config; only these three fields are exposed.',
+      fields: [
+        fields.bool('popup_enabled', 'Show the text-me prompt'),
+        fields.text('popup_trigger', 'Trigger', { help: 'What makes the prompt appear (as the Trip Swipe site defines it).' }),
+        fields.text('popup_value', 'Trigger value'),
       ],
     },
     {
@@ -62,6 +74,8 @@ export default function SmsSettings() {
         schema={schema}
         getPath={() => endpoints.settings.get(endpoints.settingsKeys.smsConfig)}
         responseKeys={['value']}
+        toFormValues={preserve.toFormValues}
+        toRequestBody={preserve.toRequestBody}
       />
     </>
   );

@@ -66,7 +66,7 @@ export default function Inventory() {
   const [editing, setEditing] = useState(null);
 
   const query = useAsync(
-    async () => api.get(endpoints.bookingPlatform.capacity(), { query: { limit: 2000 } }),
+    async () => api.get(endpoints.bookingPlatform.capacity(), { query: { limit: 20000 } }),
     [],
     { initialData: null },
   );

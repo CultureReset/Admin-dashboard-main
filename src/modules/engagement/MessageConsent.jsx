@@ -5,6 +5,7 @@
  * This is the TCPA audit trail — separate from tourist_profiles.sms_opt_in.
  */
 
+import { useState } from 'react';
 import { Badge, Button, Card, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -13,9 +14,14 @@ import { endpoints } from '../../api/endpoints.js';
 import { columns, formatDateTime } from '../../lib/fields.jsx';
 
 export default function MessageConsent() {
+  // The API defaults to status=granted, which would hide every revocation —
+  // the half of a TCPA ledger that matters most. Ask for everything unless
+  // the operator narrows it.
+  const [status, setStatus] = useState('all');
+
   const { data, loading, error, reload } = useAsync(
-    async () => api.get(endpoints.messageConsent.list()),
-    [],
+    async () => api.get(endpoints.messageConsent.list(), { query: { status } }),
+    [status],
     { initialData: null },
   );
 
@@ -29,7 +35,22 @@ export default function MessageConsent() {
       <PageHeader
         title="Message consent"
         description="Formal SMS consent ledger (message_consent). Phones are masked."
-        actions={<Button onClick={reload} disabled={loading}>Refresh</Button>}
+        actions={
+          <>
+            <select
+              className="ui-input ui-input--select"
+              style={{ width: 'auto' }}
+              value={status}
+              aria-label="Status"
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="all">All statuses</option>
+              <option value="granted">Granted only</option>
+              <option value="revoked">Revoked only</option>
+            </select>
+            <Button onClick={reload} disabled={loading}>Refresh</Button>
+          </>
+        }
       />
 
       <Notice tone="info" title="Boolean vs ledger">

@@ -17,8 +17,8 @@
  * Push is what moves businesses onto the new version.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -64,6 +64,44 @@ function controlFor(f) {
   }
 }
 
+/**
+ * Comma separated list → string[]. The shared `tags` control rebuilds its text
+ * from the parsed array on every keystroke, which swallows the comma as it is
+ * typed, so a second value can only ever be pasted in. This keeps the raw text.
+ */
+function CsvInput({ value, onChange, placeholder, id }) {
+  const [text, setText] = useState(() => (Array.isArray(value) ? value.join(', ') : ''));
+  useEffect(() => {
+    // An outside change (another row, a reset) replaces the text; our own
+    // edits already match, so they are left alone.
+    const mine = text.split(',').map((x) => x.trim()).filter(Boolean);
+    const theirs = Array.isArray(value) ? value : [];
+    if (mine.join('\u0000') !== theirs.join('\u0000')) setText(theirs.join(', '));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <input
+      id={id}
+      className="ui-input"
+      type="text"
+      value={text}
+      placeholder={placeholder}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean));
+      }}
+    />
+  );
+}
+
+const csvField = (name, label, placeholder, span) => ({
+  name,
+  label,
+  type: 'custom',
+  span,
+  render: ({ value, onChange }) => <CsvInput value={value} onChange={onChange} placeholder={placeholder} />,
+});
+
 const isJsonField = (f) => f.type === 'json';
 function jsonProblem(value) {
   if (value == null || value === '' || typeof value !== 'string') return null;
@@ -90,13 +128,53 @@ export default function Builder() {
 
   const meta = useAsync(async () => api.get(endpoints.automations.meta()), [], { initialData: null });
   const detail = useAsync(async () => api.get(endpoints.automations.item(id)), [id], { initialData: null });
+  const navigate = useNavigate();
+
+  // A reload triggered from another tab (toggling an install, publishing, a
+  // push) must not overwrite edits that are not saved yet — that silently threw
+  // the whole draft away. Only an explicit "Discard & reload" may do that.
+  const dirtyRef = useRef(false);
+  const forceRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
 
   useEffect(() => {
-    if (detail.data?.automation) {
-      setDraft(pickDraft(detail.data.automation));
-      setDirty(false);
-    }
+    if (!detail.data?.automation) return;
+    if (dirtyRef.current && !forceRef.current) return;
+    forceRef.current = false;
+    setDraft(pickDraft(detail.data.automation));
+    setDirty(false);
   }, [detail.data]);
+
+  const discardAndReload = useCallback(async () => {
+    if (dirtyRef.current) {
+      const ok = await confirm({
+        title: 'Discard unsaved changes?',
+        message: 'Reloading replaces the draft on screen with the last saved version.',
+        confirmLabel: 'Discard & reload',
+      });
+      if (!ok) return;
+    }
+    forceRef.current = true;
+    detail.reload();
+  }, [confirm, detail]);
+
+  const archive = useCallback(async () => {
+    const ok = await confirm({
+      title: 'Archive this automation?',
+      message: 'It is switched off for every business that has it installed, and leaves the main list. Runs and installs are kept.',
+      confirmLabel: 'Archive',
+    });
+    if (!ok) return;
+    try {
+      await api.del(endpoints.automations.item(id));
+      toast.success('Archived.');
+      navigate('/automations');
+    } catch (err) {
+      toast.error(err);
+    }
+  }, [confirm, id, navigate, toast]);
 
   const patch = useCallback((changes) => {
     setDraft((d) => ({ ...d, ...changes }));
@@ -108,12 +186,15 @@ export default function Builder() {
     try {
       const { automation, problems } = await api.put(endpoints.automations.item(id), draft);
       setDraft(pickDraft(automation));
+      dirtyRef.current = false;
       setDirty(false);
       if (problems?.length) toast.warning(problems[0], 'Saved with problems');
       else toast.success('Draft saved');
       detail.reload();
+      return true;
     } catch (err) {
       toast.error(err);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -149,7 +230,10 @@ export default function Builder() {
         }
         actions={
           <>
-            <Button onClick={() => detail.reload()} disabled={saving}>Reload</Button>
+            <Button onClick={discardAndReload} disabled={saving}>Reload</Button>
+            {automation.status !== 'archived' && (
+              <Button variant="danger" onClick={archive} disabled={saving}>Archive</Button>
+            )}
             <Button variant="primary" onClick={save} loading={saving} disabled={!dirty}>Save draft</Button>
           </>
         }
@@ -180,7 +264,7 @@ export default function Builder() {
         <BuildTab draft={draft} patch={patch} meta={meta.data} stepTypes={stepTypes} />
       )}
       {tab === 'settings' && <SettingsTab draft={draft} patch={patch} meta={meta.data} />}
-      {tab === 'test' && <TestTab id={id} dirty={dirty} onSaveFirst={save} />}
+      {tab === 'test' && <TestTab id={id} dirty={dirty} onSaveFirst={save} confirm={confirm} />}
       {tab === 'push' && (
         <PushTab
           id={id}
@@ -266,7 +350,9 @@ function BuildTab({ draft, patch, meta, stepTypes }) {
           <div className="au__steps">
             {steps.map((step, i) => (
               <StepCard
-                key={`${step.id}-${i}`}
+                // Keyed by position: the id is editable, and keying on it remounted the
+                // card (dropping focus and its open state) on every keystroke.
+                key={i}
                 index={i}
                 step={step}
                 def={stepTypes.find((s) => s.type === step.type)}
@@ -455,7 +541,7 @@ function SettingsTab({ draft, patch, meta }) {
           <Field field={{ name: 'label', label: 'Label', type: 'text' }} value={f.label} onChange={(v) => update(i, { label: v })} />
           <Field field={{ name: 'type', label: 'Type', type: 'select', options: types }} value={f.type || 'text'} onChange={(v) => update(i, { type: v || 'text' })} />
           {f.type === 'select'
-            ? <Field field={{ name: 'options', label: 'Options', type: 'tags', placeholder: 'a, b, c' }} value={f.options || []} onChange={(v) => update(i, { options: v })} />
+            ? <Field field={csvField('options', 'Options', 'a, b, c')} value={f.options || []} onChange={(v) => update(i, { options: v })} />
             : f.type === 'boolean'
               ? <Field field={{ name: 'default', label: 'Default', type: 'boolean' }} value={!!f.default} onChange={(v) => update(i, { default: v })} />
               : <Field field={{ name: 'default', label: 'Default', type: 'text' }} value={f.default ?? ''} onChange={(v) => update(i, { default: v })} />}
@@ -469,7 +555,7 @@ function SettingsTab({ draft, patch, meta }) {
 
 /* ── Test ────────────────────────────────────────────────────────────── */
 
-function TestTab({ id, dirty, onSaveFirst }) {
+function TestTab({ id, dirty, onSaveFirst, confirm }) {
   const toast = useToast();
   const [slug, setSlug] = useState(null);
   const [input, setInput] = useState('');
@@ -483,10 +569,20 @@ function TestTab({ id, dirty, onSaveFirst }) {
     if (input.trim()) {
       try { payload = JSON.parse(input); } catch { return toast.warning('The input is not valid JSON.'); }
     }
+    if (!dryRun) {
+      const ok = await confirm({
+        title: 'Run for real?',
+        message: `Texts, emails, writes and AI calls will actually happen for ${slug}.`,
+        confirmLabel: 'Run for real',
+      });
+      if (!ok) return;
+    }
     setRunning(true);
     setResult(null);
     try {
-      if (dirty) await onSaveFirst();
+      // A failed save must stop the test: it would otherwise run an older draft
+      // than the one on screen and report on that.
+      if (dirty && (await onSaveFirst()) === false) return;
       const { result: r } = await api.post(endpoints.automations.test(id), { slug, input: payload, dry_run: dryRun });
       setResult(r);
     } catch (err) {
@@ -627,7 +723,7 @@ function PushTab({ id, automation, versions, deployments, meta, dirty, problems,
             />
           )}
           {audience.mode === 'slugs' && (
-            <Field field={{ name: 'slugs', label: 'Business slugs', type: 'tags', span: 'full', placeholder: 'flora-bama, the-wharf, …' }} value={audience.slugs} onChange={(v) => { setAudience({ ...audience, slugs: v }); setPreview(null); }} />
+            <Field field={csvField('slugs', 'Business slugs', 'flora-bama, the-wharf, …', 'full')} value={audience.slugs} onChange={(v) => { setAudience({ ...audience, slugs: v }); setPreview(null); }} />
           )}
           <Field
             field={{ name: 'version', label: 'Version', type: 'select', options: versions.map((v) => ({ value: String(v.version), label: `v${v.version}${v.version === automation.version ? ' (latest)' : ''}` })), placeholder: `latest (v${automation.version})` }}
@@ -640,8 +736,9 @@ function PushTab({ id, automation, versions, deployments, meta, dirty, problems,
         <div className="au__gap" />
         <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
           <Button onClick={doPreview} loading={previewing} disabled={!automation.version}>Preview audience</Button>
-          <Button variant="primary" onClick={push} loading={pushing} disabled={!automation.version || !preview}>Push</Button>
+          <Button variant="primary" onClick={push} loading={pushing} disabled={!automation.version || !preview || preview.targeted === 0}>Push</Button>
           {!preview && automation.version > 0 && <span className="muted">Preview first, so you see the count before it goes.</span>}
+          {preview && preview.targeted === 0 && <span className="muted">That audience matches no business, so there is nothing to push.</span>}
         </div>
         {preview && (
           <>
@@ -705,6 +802,12 @@ function InstallsTab({ id, automation, confirm, onChanged }) {
     } catch (err) { toast.error(err); }
   };
   const runNow = async (row) => {
+    const ok = await confirm({
+      title: `Run now for ${row.entity_name || row.entity_slug}?`,
+      message: `Runs the installed v${row.version} for real: texts, emails and writes happen. It does not use the draft.`,
+      confirmLabel: 'Run now',
+    });
+    if (!ok) return;
     setRunning(row.entity_slug);
     try {
       const { result } = await api.post(endpoints.automations.run(id), { slug: row.entity_slug });

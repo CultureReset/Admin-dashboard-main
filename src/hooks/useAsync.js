@@ -54,7 +54,11 @@ export function useAsync(fn, deps = [], { immediate = true, initialData = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, immediate]);
 
-  return { data, error, loading, reload: run, run, setData };
+  // `reload` is for onClick handlers: the error is already in state, so it must not become an unhandled rejection.
+  // `run` keeps throwing for callers that need to branch on failure.
+  const reload = useCallback((...args) => run(...args).catch(() => undefined), [run]);
+
+  return { data, error, loading, reload, run, setData };
 }
 
 /**

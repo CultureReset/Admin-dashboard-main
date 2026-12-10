@@ -13,6 +13,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { useToast } from '../../ui/Toast.jsx';
+import { useConfirm } from '../../ui/Modal.jsx';
 import { EntityPicker } from '../../components/EntityPicker.jsx';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
@@ -30,11 +31,14 @@ const TARGETS = [
     requiresEntity: false,
     perRow: true,
     columnsHint: 'slug, name, entity_type, entity_subtype, description, phone, website_url, city, state, hero_image_url',
+    // Only send a flag when the CSV actually has the column. The import route
+    // upserts on slug, so sending is_active/featured as `false` for a file
+    // without those columns hid and un-featured every business it touched.
     build: (row) => ({
       entity: compactRow({
         ...row,
-        is_active: row.is_active === '' ? true : toBoolean(row.is_active),
-        featured: toBoolean(row.featured),
+        is_active: row.is_active === undefined || row.is_active === '' ? undefined : toBoolean(row.is_active),
+        featured: row.featured === undefined || row.featured === '' ? undefined : toBoolean(row.featured),
         rating: row.rating ? Number(row.rating) : undefined,
       }),
     }),
@@ -46,6 +50,7 @@ const TARGETS = [
     path: () => endpoints.imports.menu(),
     requiresEntity: true,
     perRow: false,
+    replacesExisting: 'menu',
     columnsHint: 'section_name, item_name, description, price',
     // import-menu takes { entity_slug, sections: [{ section_name, items: [] }] }
     buildBatch: (rows, slug) => {
@@ -78,6 +83,7 @@ const TARGETS = [
     path: () => endpoints.imports.drinks(),
     requiresEntity: true,
     perRow: false,
+    replacesExisting: 'drink list',
     columnsHint: 'section_name, item_name, description, price',
     buildBatch: (rows, slug) => {
       const bySection = new Map();
@@ -159,6 +165,7 @@ const TARGETS = [
 
 export default function BulkUpload() {
   const toast = useToast();
+  const [confirm, confirmElement] = useConfirm();
   const fileInput = useRef(null);
   const [targetId, setTargetId] = useState(TARGETS[0].id);
   const [slug, setSlug] = useState(null);
@@ -204,6 +211,17 @@ export default function BulkUpload() {
     if (target.requiresEntity && !slug) {
       toast.warning('Pick a business first — this import attaches rows to one listing.');
       return;
+    }
+    // import-menu / import-drinks delete every existing section and item for
+    // the business before inserting, so a partial CSV would erase the rest.
+    if (target.replacesExisting) {
+      const entity = slug;
+      const ok = await confirm({
+        title: `Replace the ${target.replacesExisting}`,
+        message: `This deletes every existing ${target.replacesExisting} section and item for ${entity} and replaces them with the ${validation.valid.length} rows in this file.`,
+        confirmLabel: 'Replace',
+      });
+      if (!ok) return;
     }
     setRunning(true);
     setResult(null);
@@ -275,6 +293,14 @@ export default function BulkUpload() {
                 existing values.
               </p>
             </Notice>
+
+            {target.replacesExisting && (
+              <Notice tone="warning" title="This import replaces, it does not add">
+                Importing {target.label.toLowerCase()} deletes everything already on the business&apos;s
+                {' '}{target.replacesExisting} and inserts the rows in the file. Include the whole
+                {' '}{target.replacesExisting}, not just the changes.
+              </Notice>
+            )}
 
             {target.requiresEntity && (
               <EntityPicker
@@ -380,6 +406,7 @@ export default function BulkUpload() {
           )}
         </Card>
       </div>
+      {confirmElement}
     </>
   );
 }

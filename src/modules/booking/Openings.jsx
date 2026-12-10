@@ -178,8 +178,14 @@ export default function Openings() {
   const spots = openings.reduce((n, o) => n + (Number(o.remaining_spots) || 0), 0);
 
   const postDeal = async (values) => {
+    // The form keeps an untouched blank number as '' and Postgres rejects ''
+    // for numeric/url-ish columns, so blanks are dropped rather than sent.
+    const clean = { ...values };
+    for (const key of ['deal_price', 'original_price', 'spots_remaining', 'spots_total', 'claim_url', 'claim_phone']) {
+      if (clean[key] === '' || clean[key] === null) delete clean[key];
+    }
     await api.post(endpoints.bookingPlatform.deals(), {
-      ...values,
+      ...clean,
       entity_slug: posting.entity_slug,
       entity_name: posting.entity_name || undefined,
       image_url: posting.image_url || undefined,

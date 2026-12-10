@@ -18,15 +18,17 @@
       "drinks.section",
       "drinks.sections",
       "entities.list",
-      "entities.publicDetail",
+      "events.list",
       "happyHour.item",
       "happyHour.items",
       "happyHour.section",
       "happyHour.sections",
+      "menu.editorData",
       "menu.item",
       "menu.items",
       "menu.section",
-      "menu.sections"
+      "menu.sections",
+      "specials.list"
     ],
     "qr-menus": [
       "entities.list",
@@ -95,16 +97,17 @@
       "entities.patch",
       "entities.photo",
       "entities.photos",
-      "entities.publicDetail",
       "entities.reindex",
       "entities.uploadImage",
       "events.create",
+      "events.list",
       "events.update",
       "happyHour.item",
       "happyHour.items",
       "happyHour.section",
       "happyHour.sections",
       "impersonation.mint",
+      "menu.editorData",
       "menu.item",
       "menu.items",
       "menu.section",
@@ -115,6 +118,7 @@
       "sections.list",
       "sections.replace",
       "specials.create",
+      "specials.list",
       "specials.update"
     ],
     "gcr-entity-editor-slug": [
@@ -145,16 +149,17 @@
       "entities.patch",
       "entities.photo",
       "entities.photos",
-      "entities.publicDetail",
       "entities.reindex",
       "entities.uploadImage",
       "events.create",
+      "events.list",
       "events.update",
       "happyHour.item",
       "happyHour.items",
       "happyHour.section",
       "happyHour.sections",
       "impersonation.mint",
+      "menu.editorData",
       "menu.item",
       "menu.items",
       "menu.section",
@@ -165,6 +170,7 @@
       "sections.list",
       "sections.replace",
       "specials.create",
+      "specials.list",
       "specials.update"
     ],
     "gcr-business-profile": [
@@ -242,6 +248,7 @@
       "signups.list",
       "signups.update"
     ],
+    "page-modules": [],
     "booking-overview": [
       "bookingPlatform.integrations",
       "bookingPlatform.summary",
@@ -698,6 +705,7 @@
       "leads.salesLeads"
     ],
     "bookings": [
+      "bookingPlatform.listing",
       "bookings.dateRange",
       "bookings.rentalBookings",
       "bookings.serviceBookings",

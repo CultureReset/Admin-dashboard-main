@@ -29,7 +29,13 @@ const SOURCE_TONES = {
   fareharbor: 'info',
   airbnb: 'info',
   ical: 'info',
+  email: 'info',
 };
+
+/** 'ical:abc' → 'ical', 'email:fareharbor' → 'email', 'manual block' → 'manual block'. */
+function sourceKind(source) {
+  return String(source || '').toLowerCase().split(':')[0].trim();
+}
 
 const blockSchema = {
   groups: [
@@ -90,8 +96,10 @@ export default function Calendar() {
   const stats = useMemo(() => {
     const byDate = new Set(entries.map((e) => e.date));
     const blocks = entries.filter((e) => /block/i.test(e.source || '')).length;
+    // Sources are written as 'ical:<feedId>' and 'email:<platform>', so match
+    // on the part before the colon, not the whole string.
     const imported = entries.filter((e) =>
-      ['fareharbor', 'airbnb', 'ical'].includes(String(e.source || '').toLowerCase()),
+      ['fareharbor', 'airbnb', 'ical', 'email'].includes(sourceKind(e.source)),
     ).length;
     return { entries: entries.length, days: byDate.size, blocks, imported };
   }, [entries]);
@@ -175,7 +183,7 @@ export default function Calendar() {
                 key: 'source',
                 header: 'Source',
                 render: (row) => (
-                  <Badge tone={SOURCE_TONES[String(row.source || '').toLowerCase()] || 'neutral'}>
+                  <Badge tone={SOURCE_TONES[sourceKind(row.source)] || 'neutral'}>
                     {row.source || 'unknown'}
                   </Badge>
                 ),
@@ -188,7 +196,7 @@ export default function Calendar() {
               {
                 key: 'note',
                 header: 'Note',
-                render: (row) => row.note || <span className="faint">—</span>,
+                render: (row) => row.title || row.note || <span className="faint">—</span>,
               },
               {
                 key: '__actions',

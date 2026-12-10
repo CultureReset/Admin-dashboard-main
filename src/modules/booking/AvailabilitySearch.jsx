@@ -30,7 +30,7 @@ import { Link } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { Modal } from '../../ui/Modal.jsx';
-import { useAsync } from '../../hooks/useAsync.js';
+import { useAsync, useDebounced } from '../../hooks/useAsync.js';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { formatDate } from '../../lib/fields.jsx';
@@ -65,21 +65,29 @@ export default function AvailabilitySearch() {
     { initialData: null },
   );
 
+  // Typing in the name box used to fire a request per keystroke, and a date
+  // box cleared mid-edit (or a "to" before "from") came back as a 400 error
+  // block. Debounce the text and only ask when the range is valid.
+  const debouncedQ = useDebounced(q, 350);
+  const rangeOk = Boolean(from) && (!to || to >= from);
+
   const searchQuery = useAsync(
-    async () =>
-      api.get(endpoints.bookingPlatform.search(), {
+    async () => {
+      if (!rangeOk) return null;
+      return api.get(endpoints.bookingPlatform.search(), {
         query: {
           from,
-          to,
+          to: to || from,
           vertical: vertical === 'all' ? undefined : vertical,
           coverage: coverage || undefined,
-          q: q.trim() || undefined,
+          q: debouncedQ.trim() || undefined,
           only_available: onlyAvailable ? 'true' : undefined,
           include_units: includeUnits ? 'true' : undefined,
           limit: 1000,
         },
-      }),
-    [from, to, vertical, coverage, q, onlyAvailable, includeUnits],
+      });
+    },
+    [from, to, vertical, coverage, debouncedQ, onlyAvailable, includeUnits, rangeOk],
     { initialData: null },
   );
 
@@ -212,6 +220,11 @@ export default function AvailabilitySearch() {
 
       <div style={{ height: 'var(--space-4)' }} />
 
+      {!rangeOk && (
+        <Notice tone="warning" title="Check the dates">
+          Pick a start date, and make the end date the same day or later.
+        </Notice>
+      )}
       {searchQuery.loading && <LoadingBlock />}
       {searchQuery.error && <ErrorState error={searchQuery.error} onRetry={searchQuery.reload} />}
 

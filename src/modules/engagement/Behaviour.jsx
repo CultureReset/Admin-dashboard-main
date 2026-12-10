@@ -195,7 +195,7 @@ export default function Behaviour() {
               rows={d.top_businesses || []}
               pageSize={25}
               searchable
-              emptyLabel="No views recorded in this window"
+              emptyTitle="No views recorded in this window"
             />
           </Card>
 

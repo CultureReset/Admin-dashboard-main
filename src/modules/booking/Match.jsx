@@ -20,7 +20,7 @@
  * GET  /api/admin/platform/blueprint/:vertical
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
@@ -397,6 +397,36 @@ export default function Match() {
   );
 }
 
+/**
+ * A comma separated list. The text is held locally: deriving it from the
+ * parsed array on every keystroke swallows the comma (and the space after it)
+ * the moment it is typed, so a second value could never be entered.
+ */
+function ListFilter({ field, value, onChange }) {
+  const [text, setText] = useState(() => (Array.isArray(value) ? value.join(', ') : ''));
+  // A parent reset ("Clear") empties the value; mirror that into the box.
+  useEffect(() => {
+    if (value === undefined) setText((t) => (t.split(',').some((x) => x.trim()) ? '' : t));
+  }, [value]);
+  return (
+    <div className="ui-field">
+      <label className="ui-field__label" htmlFor={`match-${field.id}`}>
+        {field.label} <span className="faint">(must have all, exact spelling)</span>
+      </label>
+      <input
+        id={`match-${field.id}`}
+        className="ui-input"
+        value={text}
+        placeholder="e.g. Pool, Wifi"
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean));
+        }}
+      />
+    </div>
+  );
+}
+
 /** One filter, rendered from its blueprint descriptor. */
 function FilterControl({ field, value, onChange }) {
   const hint =
@@ -418,21 +448,7 @@ function FilterControl({ field, value, onChange }) {
   // Amenities and species are plain text on the live tables (no catalog), so
   // they are typed, comma separated, and matched exactly (case-sensitive).
   if (field.type === 'catalog') {
-    const text = Array.isArray(value) ? value.join(', ') : '';
-    return (
-      <div className="ui-field">
-        <label className="ui-field__label" htmlFor={`match-${field.id}`}>
-          {field.label} <span className="faint">(must have all, exact spelling)</span>
-        </label>
-        <input
-          id={`match-${field.id}`}
-          className="ui-input"
-          value={text}
-          placeholder="e.g. Pool, Wifi"
-          onChange={(e) => onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean))}
-        />
-      </div>
-    );
+    return <ListFilter field={field} value={value} onChange={onChange} />;
   }
 
   const options = (field.suggestions || []).map((o) => ({ value: o, label: prettify(o) }));

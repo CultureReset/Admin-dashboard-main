@@ -165,8 +165,8 @@ function ReleaseModal({ item, onClose, onSaved }) {
       });
       const n = (count) => `${count} ${count === 1 ? 'business' : 'businesses'}`;
       toast.success(
-        `Released v${version}. Updated ${n(result.appliedTo)}; ${n(result.pendingFor)} update manually.` +
-          (result.failedFor?.length ? ` Failed for ${n(result.failedFor.length)} — they can retry.` : ''),
+        `Released v${version}. Updated ${n(result?.appliedTo ?? 0)}; ${n(result?.pendingFor ?? 0)} update manually.` +
+          (result?.failedFor?.length ? ` Failed for ${n(result.failedFor.length)} — they can retry.` : ''),
       );
       onSaved();
       onClose();

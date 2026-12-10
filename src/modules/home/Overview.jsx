@@ -43,7 +43,7 @@ export default function Overview() {
     const featured = entities.filter((e) => e.featured).length;
     const withHero = entities.filter((e) => e.hero_image_url).length;
     const pendingClaims = (claimsQuery.data || []).filter(
-      (c) => (c.status || 'pending') === 'pending',
+      (c) => ['pending', 'new', '', null, undefined].includes(c.status),
     ).length;
     const activeAds = (adsQuery.data || []).filter((a) => a.is_active).length;
     const activeRails = (railsQuery.data || []).filter((r) => r.is_active).length;
@@ -77,10 +77,12 @@ export default function Overview() {
         actions={
           <Button
             onClick={() => {
+              // Each tile shows its own error; swallow the rejection so a
+              // failed tile does not also raise an unhandled-rejection.
               reload();
-              claimsQuery.reload();
-              adsQuery.reload();
-              railsQuery.reload();
+              claimsQuery.reload().catch(() => {});
+              adsQuery.reload().catch(() => {});
+              railsQuery.reload().catch(() => {});
             }}
           >
             Refresh

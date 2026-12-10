@@ -14,12 +14,25 @@ import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { formatDateTime, formatMoney } from '../../lib/fields.jsx';
 
+// PATCH /api/artists/:slug/queue/:id only accepts these three; 'declined' is a
+// 400. A request starts as 'submitted'. Skipped and expired rows drop out of
+// the queue the API returns.
 const QUEUE_STATUSES = [
-  { value: 'pending', label: 'Pending', tone: 'warning' },
+  { value: 'submitted', label: 'Submitted', tone: 'warning' },
   { value: 'accepted', label: 'Accepted', tone: 'info' },
   { value: 'played', label: 'Played', tone: 'success' },
-  { value: 'declined', label: 'Declined', tone: 'danger' },
+  { value: 'skipped', label: 'Skip', tone: 'danger' },
 ];
+const SETTABLE = new Set(['accepted', 'played', 'skipped']);
+
+/** The queue route's own column names -> what this screen renders. */
+const normalizeRequest = (row) => ({
+  ...row,
+  status: row.request_status || row.status || 'submitted',
+  requester_name: row.fan_name || row.requester_name,
+  message: row.note || row.message,
+  tip_amount: row.amount ?? row.tip_amount,
+});
 
 export default function ArtistProfiles() {
   const toast = useToast();
@@ -34,10 +47,11 @@ export default function ArtistProfiles() {
   const queueQuery = useAsync(
     async () => {
       if (!slug) return [];
-      return unwrapList(await api.get(endpoints.artists.queue(slug), { auth: false }), [
+      const rows = unwrapList(await api.get(endpoints.artists.queue(slug), { auth: false }), [
         'queue',
         'requests',
       ]);
+      return rows.map(normalizeRequest);
     },
     [slug],
     { initialData: [] },
@@ -47,8 +61,11 @@ export default function ArtistProfiles() {
   const queue = queueQuery.data || [];
   const artist = artists.find((a) => a.slug === slug);
 
-  const totalTips = queue.reduce((sum, row) => sum + Number(row.tip_amount || 0), 0);
-  const pending = queue.filter((row) => (row.status || 'pending') === 'pending').length;
+  // Only paid requests count as tips.
+  const totalTips = queue
+    .filter((row) => row.payment_status === 'paid')
+    .reduce((sum, row) => sum + Number(row.tip_amount || 0), 0);
+  const pending = queue.filter((row) => row.status === 'submitted').length;
 
   const setStatus = async (row, status) => {
     try {
@@ -110,7 +127,7 @@ export default function ArtistProfiles() {
             {!queueQuery.loading && !queueQuery.error && queue.length > 0 && (
               <ul className="sec-editor__items">
                 {queue.map((row) => {
-                  const status = row.status || 'pending';
+                  const status = row.status;
                   const tone = QUEUE_STATUSES.find((s) => s.value === status)?.tone || 'neutral';
                   return (
                     <li className="sec-editor__item" key={row.id}>
@@ -129,7 +146,7 @@ export default function ArtistProfiles() {
                         </div>
                       </div>
                       <div className="row" style={{ gap: 6 }}>
-                        {QUEUE_STATUSES.filter((s) => s.value !== status).map((option) => (
+                        {QUEUE_STATUSES.filter((s) => SETTABLE.has(s.value) && s.value !== status).map((option) => (
                           <Button key={option.value} size="sm" onClick={() => setStatus(row, option.value)}>
                             {option.label}
                           </Button>

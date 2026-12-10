@@ -1,7 +1,7 @@
 /**
  * Specials across every entity.
  *
- * Read:  GET /api/gcr/specials
+ * Read:  GET /api/admin/gcr/specials (all rows, inactive included; capped at 2000)
  * Write: POST/PUT/DELETE /api/admin/gcr/specials[/:id]
  */
 
@@ -28,7 +28,7 @@ export default function Specials() {
   const [confirm, confirmElement] = useConfirm();
 
   const { data, loading, error, reload } = useAsync(
-    async () => unwrapList(await api.get(endpoints.specials.list()), ['specials']),
+    async () => unwrapList(await api.get(endpoints.specials.list(), { query: { limit: 2000 } }), ['specials']),
     [],
     { initialData: [] },
   );

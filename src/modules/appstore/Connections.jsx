@@ -40,16 +40,29 @@ export default function Connections() {
   const offered = useMemo(() => tools.filter((t) => t.is_active).length, [tools]);
   const configured = catalogue.data?.composio_configured;
 
+  // Flip the switch on screen at once and put it back if the save fails.
+  // Re-reading the whole catalogue (1,000+ rows) after every click replaced the
+  // list with a spinner, which threw away the page, search and scroll position
+  // the admin was working in.
+  const { setData } = catalogue;
   const toggleOffer = useCallback(
     async (tool) => {
+      const next = !tool.is_active;
+      const patch = (value) =>
+        setData((current) =>
+          current
+            ? { ...current, tools: (current.tools || []).map((t) => (t.tool_id === tool.tool_id ? { ...t, is_active: value } : t)) }
+            : current,
+        );
+      patch(next);
       try {
-        await api.put(endpoints.connections.catalogItem(tool.tool_id), { is_active: !tool.is_active });
-        await catalogue.reload();
+        await api.put(endpoints.connections.catalogItem(tool.tool_id), { is_active: next });
       } catch (err) {
+        patch(tool.is_active);
         toast.error(err);
       }
     },
-    [catalogue, toast],
+    [setData, toast],
   );
 
   const sync = async () => {
@@ -91,7 +104,7 @@ export default function Connections() {
 
         setSyncNote(`${total} pulled in…`);
         // Show the catalogue filling up rather than nothing until the end.
-        await catalogue.reload();
+        await catalogue.reload().catch(() => {});
 
         if (result.done || !cursor) break;
       }
@@ -112,7 +125,7 @@ export default function Connections() {
         description="Everything Composio offers. Switch on what a business should see."
         actions={
           <>
-            <Button onClick={catalogue.reload} disabled={catalogue.loading}>Refresh</Button>
+            <Button onClick={() => catalogue.reload().catch(() => {})} disabled={catalogue.loading}>Refresh</Button>
             <Button variant="primary" onClick={sync} loading={syncing} disabled={!configured}>
               {syncNote || 'Sync from Composio'}
             </Button>
@@ -151,10 +164,10 @@ export default function Connections() {
           tools={tools}
           categories={categories}
           perPage={60}
-          loading={catalogue.loading}
+          loading={catalogue.loading && !catalogue.data}
           error={catalogue.error ? String(catalogue.error.message || catalogue.error) : ''}
           onToggleOffer={toggleOffer}
-          onRetry={catalogue.reload}
+          onRetry={() => catalogue.reload().catch(() => {})}
         />
       </div>
 

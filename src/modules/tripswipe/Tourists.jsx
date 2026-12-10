@@ -165,9 +165,13 @@ function TouristDetail({ userId, confirm, onChanged }) {
     { initialData: null },
   );
 
-  const detail = detailQuery.data;
-  const saves = detail?.saves || [];
-  const itinerary = detail?.itinerary || [];
+  // GET /tourists/:id answers { user, profile, saves, itineraries } — email is on
+  // `user` (auth), name/phone/sms flags on `profile`.
+  const raw = detailQuery.data;
+  const profile = raw?.profile || {};
+  const detail = raw ? { ...raw.user, ...profile, id: raw.user?.id || userId, created_at: raw.user?.created_at || profile.created_at } : null;
+  const saves = raw?.saves || [];
+  const itinerary = raw?.itineraries || raw?.itinerary || [];
 
   const recompute = async () => {
     setRecomputing(true);
@@ -216,15 +220,13 @@ function TouristDetail({ userId, confirm, onChanged }) {
         <strong>{detail?.name || detail?.email || userId}</strong>
         {detail?.email && <Badge tone="info">{detail.email}</Badge>}
         {detail?.phone && <Badge>{detail.phone}</Badge>}
-        {(detail?.sms_opt_in || detail?.profile?.sms_opt_in) ? (
+        {detail?.sms_opt_in ? (
           <Badge tone="success">SMS OK</Badge>
         ) : (
           <Badge>No SMS consent flag</Badge>
         )}
-        {(detail?.sms_opted_in_at || detail?.profile?.sms_opted_in_at) && (
-          <span className="faint">
-            Opted in {formatDateTime(detail?.sms_opted_in_at || detail?.profile?.sms_opted_in_at)}
-          </span>
+        {detail?.sms_opted_in_at && (
+          <span className="faint">Opted in {formatDateTime(detail.sms_opted_in_at)}</span>
         )}
         {detail?.points != null && <Badge tone="primary">{detail.points} points</Badge>}
         {detail?.created_at && <span className="faint">Joined {formatDateTime(detail.created_at)}</span>}
@@ -243,10 +245,10 @@ function TouristDetail({ userId, confirm, onChanged }) {
               <li className="sec-editor__item" key={save.id}>
                 <div className="sec-editor__itembody">
                   <div className="sec-editor__itemname">
-                    {save.entity_name || save.name || save.entity_slug}
+                    {save.business_name || save.entity_name || save.name || save.entity_slug}
                   </div>
                   <div className="sec-editor__itemdesc mono">
-                    {[save.entity_slug, formatDateTime(save.created_at)].filter(Boolean).join(' · ')}
+                    {[save.entity_slug, save.category, save.saved_at || save.created_at ? formatDateTime(save.saved_at || save.created_at) : null].filter(Boolean).join(' · ')}
                   </div>
                 </div>
                 <Button size="sm" variant="danger" onClick={() => removeSave(save)}>Remove</Button>
@@ -265,7 +267,7 @@ function TouristDetail({ userId, confirm, onChanged }) {
               <li className="sec-editor__item" key={item.id}>
                 <div className="sec-editor__itembody">
                   <div className="sec-editor__itemname">
-                    {item.entity_name || item.title || item.entity_slug}
+                    {item.activity_name || item.entity_name || item.title || item.entity_slug || item.id}
                   </div>
                   <div className="sec-editor__itemdesc mono">
                     {[item.day, item.time_slot, item.entity_slug].filter(Boolean).join(' · ')}

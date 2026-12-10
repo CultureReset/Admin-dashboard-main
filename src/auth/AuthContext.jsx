@@ -90,10 +90,54 @@ export function AuthProvider({ children }) {
     verifyToken();
   }, [verifyToken]);
 
-  // A 401 from any request anywhere ends the session.
+  // A 401 from a request ends the session — but only if the session really is
+  // dead. Some routes answer 401 for reasons that have nothing to do with the
+  // admin token (a third-party credential the API relays, a probe of a route
+  // with its own auth), and signing out on the first one threw away the whole
+  // working session mid-task. So confirm with the verify route first; only a
+  // 401/403 there, or an expired token, ends the session.
+  const rechecking = useRef(false);
+  const statusRef = useRef(status);
+  statusRef.current = status;
   useEffect(() => onAuthFailure((err) => {
-    if (err.status === 401) signOut('Your session is no longer valid. Please sign in again.');
+    // While the first check is running, verifyToken handles its own 401.
+    if (err.status !== 401 || rechecking.current || statusRef.current !== STATUS.AUTHENTICATED) return;
+    const token = tokenStore.get();
+    if (!token || isTokenExpired(token)) {
+      signOut('Your session expired. Please sign in again.');
+      return;
+    }
+    rechecking.current = true;
+    api
+      .get(endpoints.auth.verify())
+      .catch((verifyErr) => {
+        if (verifyErr?.isAuthError) signOut('Your session is no longer valid. Please sign in again.');
+      })
+      .finally(() => {
+        rechecking.current = false;
+      });
   }), [signOut]);
+
+  // A token that expires while the tab sits idle used to be noticed only by the
+  // next failed request. Check once a minute so the login screen appears
+  // instead of a screen of errors, and follow a sign-out done in another tab.
+  useEffect(() => {
+    if (status !== STATUS.AUTHENTICATED) return undefined;
+    const check = () => {
+      const token = tokenStore.get();
+      if (!token) signOut('You were signed out.');
+      else if (isTokenExpired(token)) signOut('Your session expired. Please sign in again.');
+    };
+    const timer = setInterval(check, 60 * 1000);
+    const onStorage = (event) => {
+      if (event.key === null || event.key === config.authTokenKey) check();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [status, signOut]);
 
   const signIn = useCallback(async (email, password) => {
     setError(null);

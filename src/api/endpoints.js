@@ -46,7 +46,8 @@ export const endpoints = {
   auth: {
     login: () => `${ADMIN}/login`,
     /** Cheap authenticated GET used to prove a token is real and admin-role. */
-    verify: () => `${ADMIN}/gcr/claims?limit=1`,
+    // A light adminRequired route: the old claims probe returned the whole business_claims table on every load.
+    verify: () => `${ADMIN}/provider-status`,
     users: () => `${ADMIN}/users`,
   },
 
@@ -937,6 +938,12 @@ export const endpoints = {
   platformAdmins: {
     list: () => `${ADMIN}/platform-admins`,
     item: (userId) => `${ADMIN}/platform-admins/${seg(userId)}`,
+  },
+  // routes/admin-page-modules.js — page module catalog and per-business overrides (docs/PAGE_MODULES_ADMIN_API.md).
+  pageModules: {
+    types: () => `${ADMIN}/page-modules/types`,
+    type: (key) => `${ADMIN}/page-modules/types/${seg(key)}`,
+    entity: (slug) => `${ADMIN}/page-modules/entity/${seg(slug)}`,
   },
   unverified: {
     categoryPageConfig: (category) => `${ADMIN}/gcr/category-page-config/${seg(category)}`,

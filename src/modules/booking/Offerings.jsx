@@ -11,6 +11,8 @@
  */
 
 import { useMemo, useState } from 'react';
+// The shared list styles (.sec-editor__*) otherwise only load once Menu Builder has been opened.
+import '../../components/SectionedItemsEditor.css';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { SchemaForm } from '../../ui/SchemaForm.jsx';
@@ -73,10 +75,10 @@ const offeringSchema = {
 
 const priceSchema = [
   fields.text('label', 'Label', { required: true, span: 2, placeholder: 'Adult, Child, Off-peak' }),
-  fields.money('amount', 'Amount', { required: true }),
+  fields.money('price', 'Price', { required: true }),
   fields.select('unit', 'Per', OFFERING_UNITS),
-  fields.number('min_qty', 'Minimum qty', { min: 0, step: 1 }),
-  fields.number('max_qty', 'Maximum qty', { min: 0, step: 1 }),
+  fields.number('age_min', 'Min age', { min: 0, step: 1 }),
+  fields.number('age_max', 'Max age', { min: 0, step: 1 }),
   fields.sortOrder(),
 ];
 
@@ -86,7 +88,7 @@ export default function Offerings() {
   const [pricesFor, setPricesFor] = useState(null);
 
   const query = useMemo(
-    () => ({ slug: slug || undefined, kind: kind || undefined, limit: 500 }),
+    () => ({ slug: slug || undefined, kind: kind || undefined, limit: 20000 }),
     [slug, kind],
   );
 
@@ -107,8 +109,19 @@ export default function Offerings() {
       toast.warning('Pick a business first.');
       return;
     }
-    if (editing.id) await api.put(endpoints.bookingPlatform.offering(editing.id), payload);
-    else await api.post(endpoints.bookingPlatform.offerings(), payload);
+    // An unset number arrives as null. Sent as-is on create it overrides the
+    // column default (sort_order, capacity) instead of leaving it to apply, and a
+    // NOT NULL column rejects the whole save — so create omits blanks. An edit
+    // keeps nulls (clearing a price is legitimate) except sort_order.
+    if (editing.id) {
+      if (payload.sort_order == null) delete payload.sort_order;
+      await api.put(endpoints.bookingPlatform.offering(editing.id), payload);
+    } else {
+      for (const key of Object.keys(payload)) {
+        if (payload[key] === null || payload[key] === '') delete payload[key];
+      }
+      await api.post(endpoints.bookingPlatform.offerings(), payload);
+    }
     toast.success(`${values.name} saved.`);
     setEditing(null);
     await reload();
@@ -314,8 +327,14 @@ function PriceList({ offering, confirm }) {
   const prices = data || [];
 
   const save = async (values) => {
-    if (editing.id) await api.put(endpoints.bookingPlatform.offeringPrice(editing.id), values);
-    else await api.post(endpoints.bookingPlatform.offeringPrices(offering.id), values);
+    // Blank numbers are omitted so the column defaults apply (a null sort_order
+    // or min_qty can violate a NOT NULL default).
+    const body = { ...values };
+    for (const key of ['sort_order', 'age_min', 'age_max']) {
+      if (body[key] == null || body[key] === '') delete body[key];
+    }
+    if (editing.id) await api.put(endpoints.bookingPlatform.offeringPrice(editing.id), body);
+    else await api.post(endpoints.bookingPlatform.offeringPrices(offering.id), body);
     toast.success('Price saved.');
     setEditing(null);
     await reload();
@@ -355,14 +374,14 @@ function PriceList({ offering, confirm }) {
                 <div className="sec-editor__itemdesc mono">
                   {[
                     price.unit && `per ${price.unit}`,
-                    price.min_qty != null && `min ${price.min_qty}`,
-                    price.max_qty != null && `max ${price.max_qty}`,
+                    price.age_min != null && `ages ${price.age_min}+`,
+                    price.age_max != null && `up to ${price.age_max}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
               </div>
-              <div className="sec-editor__price">{formatMoney(price.amount)}</div>
+              <div className="sec-editor__price">{formatMoney(price.price ?? price.amount)}</div>
               <div className="row" style={{ gap: 6 }}>
                 <Button size="sm" onClick={() => setEditing(price)}>Edit</Button>
                 <Button size="sm" variant="danger" onClick={() => remove(price)}>Delete</Button>

@@ -38,7 +38,7 @@ export default function TripSwipeOverview() {
   const tourists = touristsQuery.data || [];
   const settings = settingsQuery.data || [];
   const inDeck = settings.filter((row) => row.is_enabled !== false).length;
-  const activeCards = (cardsQuery.data || []).filter((card) => card.is_active !== false).length;
+  const activeCards = (cardsQuery.data || []).filter((card) => card.active !== false).length;
 
   const group = navigation.find((item) => item.key === 'tripswipe');
 

@@ -115,7 +115,13 @@ export default function BookingsLedger() {
         toast.warning('Pick a business first.');
         return;
       }
-      await api.post(endpoints.bookingPlatform.bookings(), { ...values, entity_slug: entitySlug });
+      // Blanks are omitted on create so column defaults (qty, adults…) apply
+      // rather than being overridden with null.
+      const body = { ...values, entity_slug: entitySlug };
+      for (const key of Object.keys(body)) {
+        if (body[key] === null || body[key] === '') delete body[key];
+      }
+      await api.post(endpoints.bookingPlatform.bookings(), body);
     }
     toast.success('Booking saved.');
     setEditing(null);

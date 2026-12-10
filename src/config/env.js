@@ -83,7 +83,7 @@ export const config = {
    * Public GCR site, used to build claim/preview links. Empty means "not
    * configured" and the screens that need it say so rather than guessing.
    */
-  publicSiteUrl: normalizeBase(read('publicSiteUrl', 'VITE_PUBLIC_SITE_URL', '')),
+  publicSiteUrl: normalizeBase(read('publicSiteUrl', 'VITE_PUBLIC_SITE_URL', 'https://www.gulfcoastradar.com')),
 
   /**
    * Business-owner dashboard (Dashboards-users-). Used by the per-row

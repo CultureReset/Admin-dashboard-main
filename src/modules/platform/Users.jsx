@@ -4,10 +4,10 @@
  * Three different things were being called "users":
  *
  *  1. Owner logins. A business owner signs in through Supabase Auth and is
- *     tied to a business by an `entity_owners` row. The API has NO route that
- *     lists those, so the only live figures are the coverage counts from
- *     GET /api/admin/business-invites/coverage and each business's invite
- *     history on the Business logins screen.
+ *     tied to a business by an `entity_owners` row. The API can list the owners
+ *     of ONE business (GET /api/admin/link-user?entity_slug=, used on the
+ *     Businesses screen) but not all of them at once, so this tab shows the
+ *     coverage counts from GET /api/admin/business-invites/coverage.
  *  2. Platform admins. A row in `platform_admins` (Supabase Auth user id),
  *     managed through GET/POST/DELETE /api/admin/platform-admins. Where the API
  *     does not serve that route yet the tab says so instead of erroring.
@@ -90,11 +90,11 @@ function Owners() {
         </p>
       </Card>
       <div style={{ height: 'var(--space-4)' }} />
-      <Notice tone="warning" title="No owner list yet">
-        The API cannot list which person owns which business (<code>entity_owners</code> joined to
-        Supabase Auth). <code>GET /api/admin/link-user</code> tries and returns a 500 because it embeds a
-        relationship that does not exist. Until an owners route is added, claim status is the
-        coverage counts above plus each business&apos;s invite history.
+      <Notice tone="info" title="Who owns which business">
+        There is no all-businesses owner list. To see who controls one listing, pick it under{' '}
+        <Link to="/platform/businesses">Platform → Businesses → Entity ownership</Link>
+        (<code>GET /api/admin/link-user?entity_slug=…</code>); the counts above and each
+        business&apos;s invite history on Business logins cover the rest.
       </Notice>
     </>
   );

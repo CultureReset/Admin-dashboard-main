@@ -31,8 +31,11 @@ const postSchema = {
           required: true,
           help: 'Use the scraper below to fill this in automatically.',
         }),
-        fields.select('card_type', 'Card type', CARD_TYPES),
-        fields.url('post_url', 'Post URL', { span: 2 }),
+        fields.select('card_type', 'Card type', CARD_TYPES, { defaultValue: 'post' }),
+        fields.url('post_url', 'Post URL', {
+          span: 2,
+          help: 'Identifies the post, so it cannot be changed after saving — add it again instead.',
+        }),
         fields.image('image_url', 'Image URL'),
         fields.textarea('caption', 'Caption', { rows: 3 }),
       ],
@@ -41,12 +44,16 @@ const postSchema = {
       title: 'Placement',
       fields: [
         fields.bool('show_on_home', 'Show on home feed', { defaultValue: true }),
-        fields.sortOrder(),
+        // No sort_order: the API has no such column on social_posts and would
+        // drop it, so the field looked editable and did nothing.
+        fields.bool('show_on_profile', 'Show on the business profile'),
         fields.datetime('post_date', 'Posted at'),
       ],
     },
   ],
 };
+
+const SOCIAL_QUERY = { limit: 500 };
 
 export default function Social() {
   const toast = useToast();
@@ -103,6 +110,8 @@ export default function Social() {
         key={reloadKey}
         title="Social posts"
         resource={socialPostsResource}
+        // The route returns only the newest 50 unless asked for more.
+        query={SOCIAL_QUERY}
         labelFor={(row) => row.caption?.slice(0, 40) || row.post_url || 'Post'}
         createLabel="Add post"
         modalSize="lg"
@@ -134,6 +143,21 @@ export default function Social() {
           columns.dateTime('post_date', 'Posted'),
         ]}
         formSchema={postSchema}
+        // A blank select/URL/image arrives as '' and the API only applies its
+        // own defaults (card_type 'post', no image) to a missing field, so '' was
+        // being stored as a literal empty card_type on every new post.
+        fromFormValues={(values, editing) => {
+          const body = { ...values };
+          // On edit a blank caption/image is a deliberate clear; only card_type
+          // (never blank on purpose) is dropped there.
+          const keys = editing?.id
+            ? ['card_type']
+            : ['card_type', 'image_url', 'post_url', 'caption', 'post_date'];
+          for (const key of keys) {
+            if (body[key] === '' || body[key] === null) delete body[key];
+          }
+          return body;
+        }}
         initialSort={{ key: 'post_date', direction: 'desc' }}
       />
 

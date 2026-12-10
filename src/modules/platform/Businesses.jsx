@@ -2,7 +2,7 @@
  * CyberCheck business accounts and their links to GCR listings.
  *
  * GET    /api/admin/businesses
- * GET    /api/admin/link-user?entity_slug=…
+ * GET    /api/admin/link-user?entity_slug=…   [{ …entity_owners row, entity, user: { id, email, phone, contact_email } }]
  * POST   /api/admin/link-user     { user_email, entity_slug, role }
  * DELETE /api/admin/link-user     { user_email, entity_slug }
  * POST   /api/admin/invite-business { entity_slug, email }
@@ -289,13 +289,6 @@ function OwnerList({ slug }) {
     <div className="stack">
       {loading && <LoadingBlock />}
       {error && <ErrorState error={error} onRetry={reload} />}
-      {error && (
-        <Notice tone="warning" title="Owner lookup is not working on the API">
-          GET /api/admin/link-user embeds a <code>users</code> relationship from <code>entity_owners.user_id</code> that
-          does not exist (owners are Supabase Auth users), so it fails for every business. Linking and unlinking
-          are unaffected.
-        </Notice>
-      )}
 
       {!loading && !error && links.length === 0 && (
         <EmptyState icon="🔑" title="No linked users" description="Nobody controls this listing yet." />
@@ -307,7 +300,7 @@ function OwnerList({ slug }) {
             <li className="sec-editor__item" key={link.id || link.user_email || index}>
               <div className="sec-editor__itembody">
                 <div className="sec-editor__itemname">
-                  {link.user_email || link.user?.email || link.email || link.user_id}
+                  {link.user_email || link.user?.email || link.user?.contact_email || link.email || link.user?.phone || link.user_id}
                   {link.role && <Badge tone="info">{link.role}</Badge>}
                 </div>
               </div>

@@ -2,7 +2,8 @@
  * Entity Editor → Content.
  *
  * Menus, drinks, happy hour, events, and specials for this entity.
- * Reads through the public entity model, writes through the admin routes.
+ * Reads through the editor payload and admin list routes (full rows), writes
+ * through the admin routes.
  */
 
 import { useState } from 'react';
@@ -35,7 +36,7 @@ const SUB_TABS = [
 
 export default function ContentTab({ slug, entityName }) {
   const [active, setActive] = useState('menu');
-  const { data, loading, error, reload } = useEntityFull(slug);
+  const { data, loading, error, reload } = useEntityFull(slug, { rows: true });
 
   const counts = {
     menu: (data?.menu_sections || []).reduce((n, s) => n + (s.items?.length || 0), 0),

@@ -20,13 +20,23 @@ export async function openDashboardAsAdmin(slug) {
   const clean = String(slug || '').trim();
   if (!clean) return { ok: false, error: 'Missing business slug.' };
 
+  // Open the tab synchronously, inside the click, then point it at the URL once the API answers. Opening after an
+  // await is treated as a popup by Safari and blocked.
+  const tab = window.open('about:blank', '_blank');
+  if (tab) tab.opener = null;
+  const go = (u) => {
+    if (tab && !tab.closed) tab.location.href = u;
+    else window.open(u, '_blank', 'noopener,noreferrer');
+  };
+
   try {
     const data = await api.post(endpoints.admin.impersonate(), { slug: clean });
     const url = data?.dashboard_url || null;
     if (!url || !data?.pass) {
+      if (tab) tab.close();
       return { ok: false, error: 'The API did not return a dashboard pass.' };
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    go(url);
     return { ok: true, url, via: 'pass' };
   } catch (err) {
     const status = err instanceof ApiError ? err.status : 0;
@@ -34,7 +44,7 @@ export async function openDashboardAsAdmin(slug) {
     if (status === 501 || status === 404 || status === 405) {
       const legacy = businessDashboardViewUrl(clean);
       if (legacy) {
-        window.open(legacy, '_blank', 'noopener,noreferrer');
+        go(legacy);
         return {
           ok: true,
           url: legacy,
@@ -46,6 +56,7 @@ export async function openDashboardAsAdmin(slug) {
         };
       }
     }
+    if (tab && !tab.closed) tab.close();
     const message =
       (err instanceof ApiError && err.message) ||
       err?.message ||
