@@ -11,6 +11,7 @@
  *     searchable: true,
  *     width: '180px',
  *     align: 'left' | 'right' | 'center',
+ *     hideOn: 'narrow' (hidden under 720px) | 'medium' (hidden under 1100px)
  *   }
  */
 
@@ -169,6 +170,7 @@ export function DataTable({
                         // nobody discovers. For columns that carry detail, not
                         // identity — a mini chart, a secondary timestamp.
                         column.hideOn === 'narrow' ? 'ui-table__hide-narrow' : '',
+                        column.hideOn === 'medium' ? 'ui-table__hide-medium' : '',
                       ].filter(Boolean).join(' ')}
                       onClick={() => toggleSort(column)}
                     >
@@ -198,7 +200,10 @@ export function DataTable({
                       <td
                         key={column.key || column.header}
                         style={{ textAlign: column.align || 'left' }}
-                        className={column.hideOn === 'narrow' ? 'ui-table__hide-narrow' : undefined}
+                        className={
+                          column.hideOn === 'narrow' ? 'ui-table__hide-narrow'
+                            : column.hideOn === 'medium' ? 'ui-table__hide-medium' : undefined
+                        }
                         onClick={
                           column.stopPropagation ? (e) => e.stopPropagation() : undefined
                         }

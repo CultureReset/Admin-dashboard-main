@@ -27,6 +27,37 @@ import { Sparkline, BreakdownBars } from './charts.jsx';
 
 const WINDOWS = [7, 30, 90, 365];
 
+/**
+ * Shown where the search card has nothing. Asks the tracking route once, so it
+ * can say which of the two it is: the capture route is not deployed, or it is
+ * deployed and has recorded nothing.
+ */
+function SearchCaptureHint() {
+  const probe = useAsync(
+    async () => api.get(endpoints.tracking.searchTerms(), { query: { limit: 1 } }),
+    [],
+    { initialData: null },
+  );
+  const missing = probe.error && (probe.error.status === 404 || probe.error.status === 405);
+  let detail = 'Search capture is not deployed or has recorded nothing yet.';
+  if (probe.loading) detail = 'Checking search capture…';
+  else if (missing) detail = 'Search capture is not deployed yet: the API has no search-terms route.';
+  else if (probe.error) detail = `Search capture could not be checked (${probe.error.message}).`;
+  else if (probe.data) detail = 'Search capture is deployed but has recorded nothing in this window.';
+  return (
+    <EmptyState
+      title="No searches recorded"
+      description={
+        <>
+          {detail} <Link to="/tracking/search-terms">Open Search terms</Link>
+          {' · '}
+          <Link to="/tracking/health">Tracking health</Link>
+        </>
+      }
+    />
+  );
+}
+
 
 /** Where visitors come from and how they behave, from the full page-event log. */
 function TrafficPanel({ traffic }) {
@@ -68,8 +99,12 @@ function TrafficPanel({ traffic }) {
         <Card title="Browsers">
           {traffic.browsers?.length ? <BreakdownBars items={traffic.browsers} /> : <EmptyState title="None" />}
         </Card>
-        <Card title="What people search for" subtitle="first page of results">
-          {traffic.search_terms?.length ? <BreakdownBars items={traffic.search_terms} limit={12} /> : <EmptyState title="No searches recorded yet" description="Recorded from the day the API update ships." />}
+        <Card
+          title="What people search for"
+          subtitle="first page of results"
+          actions={<Link to="/tracking/search-terms">All search terms →</Link>}
+        >
+          {traffic.search_terms?.length ? <BreakdownBars items={traffic.search_terms} limit={12} /> : <SearchCaptureHint />}
         </Card>
         <Card title="Searches with no results" subtitle="what you don't have yet">
           {traffic.searches_without_results?.length ? <BreakdownBars items={traffic.searches_without_results} limit={12} /> : <EmptyState title="None recorded" />}

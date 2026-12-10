@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "CyberCheck admin dashboard — modular React rebuild, wired to the gcr-api-clean API.",
+  "description": "CyberCheck admin dashboard \u2014 modular React rebuild, wired to the gcr-api-clean API.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,7 +12,9 @@
     "audit:endpoints": "node scripts/audit-endpoints.mjs",
     "sections:map": "node scripts/generate-section-map.mjs",
     "sections:check": "node scripts/generate-section-map.mjs --check",
-    "verify": "npm run lint && node scripts/check-jsx-undef.mjs && npm run audit:endpoints && npm run sections:check && npm run build"
+    "verify": "npm run lint && node scripts/check-jsx-undef.mjs && npm test && npm run audit:endpoints && npm run sections:check && npm run build",
+    "test": "node --test scripts/test-form-values.mjs scripts/test-tracking.mjs",
+    "e2e:tracking": "node scripts/e2e-tracking.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",

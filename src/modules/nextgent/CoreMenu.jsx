@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../../api/paperclip.js';
 import { Button, Card, ErrorState, LoadingBlock, PageHeader } from '../../ui/primitives.jsx';
 import { useToast } from '../../ui/Toast.jsx';
-import PaperclipSignIn from './SignIn.jsx';
+import PaperclipGate, { isPaperclipUnavailable } from './PaperclipGate.jsx';
 
 const LOCKED = new Set(['store', 'settings']);
 
@@ -34,7 +34,7 @@ export default function CoreMenu() {
     load();
   }, [load]);
 
-  if (error?.isAuthError) return <PaperclipSignIn onDone={load} />;
+  if (isPaperclipUnavailable(error)) return <div className="stack"><PageHeader title="Core menu" /><PaperclipGate error={error} onRetry={load} /></div>;
   if (error) return <ErrorState error={error} onRetry={load} />;
   if (!data) return <LoadingBlock />;
 

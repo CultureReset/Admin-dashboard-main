@@ -10,6 +10,7 @@
  */
 
 import { useRef, useState } from 'react';
+import { isGooglePlacesPhoto } from './photoSource.js';
 import { Badge, Button, Card, EmptyState, Notice } from '../../../ui/primitives.jsx';
 import { SchemaForm } from '../../../ui/SchemaForm.jsx';
 import { Modal, useConfirm } from '../../../ui/Modal.jsx';
@@ -28,7 +29,14 @@ const photoSchema = [
 
 export default function PhotosTab({ slug, record, reload }) {
   const toast = useToast();
-  const photos = record?.photos || [];
+  // Photos whose image failed to load in this browser (Google Places photo
+  // URLs answer 403 once their key or quota is gone). Keyed by photo.
+  const [broken, setBroken] = useState(() => new Set());
+  const [showBrokenOnly, setShowBrokenOnly] = useState(false);
+  const allPhotos = record?.photos || [];
+  const photoKey = (p) => p.id || p.url;
+  const photos = showBrokenOnly ? allPhotos.filter((p) => broken.has(photoKey(p))) : allPhotos;
+  const markBroken = (photo) => setBroken((prev) => (prev.has(photoKey(photo)) ? prev : new Set(prev).add(photoKey(photo))));
   const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [confirm, confirmElement] = useConfirm();
@@ -101,7 +109,7 @@ export default function PhotosTab({ slug, record, reload }) {
   return (
     <>
       <Card
-        title={`Photos (${photos.length})`}
+        title={`Photos (${allPhotos.length})`}
         subtitle="Uploads go to the entity-media bucket. URLs are stored as-is."
         actions={
           <>
@@ -113,6 +121,14 @@ export default function PhotosTab({ slug, record, reload }) {
               hidden
               onChange={upload}
             />
+            <label className="photos-filter">
+              <input
+                type="checkbox"
+                checked={showBrokenOnly}
+                onChange={(e) => setShowBrokenOnly(e.target.checked)}
+              />
+              Show broken ({broken.size})
+            </label>
             <Button size="sm" loading={uploading} onClick={() => fileInput.current?.click()}>
               Upload files
             </Button>
@@ -122,7 +138,20 @@ export default function PhotosTab({ slug, record, reload }) {
           </>
         }
       >
-        {photos.length === 0 ? (
+        {allPhotos.length > 0 && broken.size > 0 && !showBrokenOnly && (
+          <p className="muted" style={{ marginBottom: 'var(--space-3)', fontSize: 12.5 }}>
+            {broken.size} photo{broken.size === 1 ? '' : 's'} could not be loaded
+            {allPhotos.some((p) => broken.has(photoKey(p)) && isGooglePlacesPhoto(p.url)) ? ' (Google Places photo links expire and answer 403)' : ''}.
+            Tick “Show broken” to list only those.
+          </p>
+        )}
+        {showBrokenOnly && photos.length === 0 && allPhotos.length > 0 ? (
+          <EmptyState
+            icon="✅"
+            title="No broken photos found"
+            description="Every photo that has loaded so far displayed correctly. Photos are only checked as they load."
+          />
+        ) : photos.length === 0 ? (
           <EmptyState
             icon="🖼️"
             title="No photos yet"
@@ -132,13 +161,23 @@ export default function PhotosTab({ slug, record, reload }) {
           <div className="photos-grid">
             {photos.map((photo) => (
               <figure className="photo-card" key={photo.id || photo.url}>
-                <img src={photo.url} alt={photo.caption || ''} loading="lazy" />
+                {broken.has(photoKey(photo)) ? (
+                  <div className="photo-card__broken" role="img" aria-label="Broken source image">
+                    <span aria-hidden="true">🖼️</span>
+                    <small>Image will not load</small>
+                  </div>
+                ) : (
+                  <img src={photo.url} alt={photo.caption || ''} loading="lazy" onError={() => markBroken(photo)} />
+                )}
                 <figcaption>
+                  {broken.has(photoKey(photo)) && (
+                    <span title={isGooglePlacesPhoto(photo.url) ? 'Google Places photo link: it answers 403 once its key or quota is gone' : 'The image URL did not load'}><Badge tone="danger">broken source image</Badge></span>
+                  )}
                   {photo.caption && <span className="photo-card__caption truncate">{photo.caption}</span>}
                   {photo.is_cover && <Badge tone="primary">Cover</Badge>}
                 </figcaption>
                 <div className="photo-card__actions">
-                  <Button size="sm" onClick={() => makeCover(photo)}>Set as hero</Button>
+                  <Button size="sm" disabled={broken.has(photoKey(photo))} title={broken.has(photoKey(photo)) ? 'This image does not load' : undefined} onClick={() => makeCover(photo)}>Set as hero</Button>
                   <Button size="sm" variant="danger" onClick={() => remove(photo)}>Delete</Button>
                 </div>
               </figure>

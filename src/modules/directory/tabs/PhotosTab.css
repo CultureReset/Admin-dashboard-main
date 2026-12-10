@@ -47,3 +47,18 @@
 .photo-card__actions .ui-btn {
   flex: 1;
 }
+
+.photos-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.photo-card__broken {
+  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--bg-elevated);
+  color: var(--text-faint);
+  font-size: 28px;
+}
+.photo-card__broken small { font-size: 11.5px; }
+.photo-card figcaption { flex-wrap: wrap; }

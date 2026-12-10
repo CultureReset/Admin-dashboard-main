@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../../api/paperclip.js';
 import { Badge, PageHeader } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
-import PaperclipSignIn from './SignIn.jsx';
+import PaperclipGate, { isPaperclipUnavailable } from './PaperclipGate.jsx';
 
 export default function Businesses() {
   const [rows, setRows] = useState([]);
@@ -30,7 +30,7 @@ export default function Businesses() {
   return (
     <div className="stack">
       <PageHeader title="Businesses" description="Every business on the platform." />
-      {error?.isAuthError ? <PaperclipSignIn onDone={load} /> : null}
+      {isPaperclipUnavailable(error) ? <PaperclipGate error={error} onRetry={load} /> : (
       <DataTable
         rows={rows}
         loading={loading}
@@ -49,7 +49,7 @@ export default function Businesses() {
           },
           { key: 'createdAt', header: 'Created', render: (row) => new Date(row.createdAt).toLocaleDateString() },
         ]}
-      />
+      />)}
     </div>
   );
 }

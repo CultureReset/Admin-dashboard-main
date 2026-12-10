@@ -99,3 +99,32 @@ export function readFileText(file) {
     reader.readAsText(file);
   });
 }
+
+/** Quote one value for CSV output. Objects are written as JSON. */
+export function csvCell(value) {
+  if (value === null || value === undefined) return '';
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Serialise rows to CSV text. `keys` fixes the column order; default is the union of row keys. */
+export function toCsv(rows, keys) {
+  const list = Array.isArray(rows) ? rows : [];
+  const cols = keys && keys.length ? keys : [...new Set(list.flatMap((r) => Object.keys(r || {})))];
+  const lines = [cols.map(csvCell).join(',')];
+  for (const row of list) lines.push(cols.map((k) => csvCell(row?.[k])).join(','));
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+/** Offer CSV text as a file download (browser only). */
+export function downloadCsv(filename, text) {
+  const blob = new Blob(['﻿', text], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

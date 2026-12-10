@@ -35,6 +35,15 @@ const apiRoot = resolve(process.argv[2] || join(here, '..', '..', 'gcr-api-clean
  * surfaced in the UI as an explicit notice; see docs/ENDPOINT-STATUS.md.
  * Keep this list short — every entry is a feature that does not work.
  */
+/**
+ * Groups whose API routes ship separately from this dashboard. While the API
+ * checkout does not mount them they are reported as known-missing (the screens
+ * show "Not deployed yet"); once it does, they resolve cleanly and this does
+ * nothing. Delete the entry when the API update is live everywhere.
+ */
+const PENDING_API_PREFIXES = ['endpoints.tracking.'];
+const isPending = (name) => PENDING_API_PREFIXES.some((p) => name.startsWith(p));
+
 const KNOWN_MISSING = new Set([
   // business-leads, community-photos and the settings keys used to be listed
   // here; gcr-api-clean serves all of them now (routes/admin-settings.js).
@@ -158,10 +167,10 @@ for (const entry of called) {
 }
 
 const declaredMissing = missing.filter(
-  (m) => m.name.startsWith('endpoints.unverified') || KNOWN_MISSING.has(m.name),
+  (m) => m.name.startsWith('endpoints.unverified') || KNOWN_MISSING.has(m.name) || isPending(m.name),
 );
 const unexpectedMissing = missing.filter(
-  (m) => !m.name.startsWith('endpoints.unverified') && !KNOWN_MISSING.has(m.name),
+  (m) => !m.name.startsWith('endpoints.unverified') && !KNOWN_MISSING.has(m.name) && !isPending(m.name),
 );
 
 console.log(`API:        ${apiRoot}`);

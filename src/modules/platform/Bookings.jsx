@@ -1,7 +1,9 @@
 /**
  * Bookings and availability.
  *
- * There is no cross-business booking list in the API. `routes/bookings.js` is
+ * The cross-business list comes from GET /api/admin/tracking/bookings (a
+ * normalised union of bookings, booking_events and entity_bookings); until that
+ * route is deployed the card says so. Below it, per business: `routes/bookings.js` is
  * slug-scoped and is really an availability calendar over `entity_availability`;
  * the rentals and services apps keep their own `booking_events` table; and the
  * canonical `offerings`/`bookings` engine in `routes/platform.js` is
@@ -21,13 +23,14 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { useAsync, usePersistentState } from '../../hooks/useAsync.js';
 import { EntityPicker } from '../../components/EntityPicker.jsx';
 import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { columns, formatDate, formatMoney } from '../../lib/fields.jsx';
+import TrackingList from '../tracking/TrackingList.jsx';
 
 /** Default to the coming month — the range the API requires. */
 function defaultRange() {
@@ -123,24 +126,16 @@ export default function Bookings() {
     <>
       <PageHeader
         title="Bookings & availability"
-        description="Availability and resource bookings for one business."
+        description="Every booking across all businesses, then availability and resource bookings for one business."
         actions={slug && <Button onClick={refresh} disabled={availabilityQuery.loading}>Refresh</Button>}
       />
 
-      <Notice tone="warning" title="There is no cross-business booking ledger in the API">
-        <p>
-          Bookings live in three parallel models in <code>gcr-api-clean</code>:{' '}
-          <code className="mono">entity_availability</code>,{' '}
-          <code className="mono">booking_events</code> (rentals and services), and the canonical{' '}
-          <code className="mono">offerings</code>/<code className="mono">bookings</code> engine in{' '}
-          <code className="mono">routes/platform.js</code>. Only the third is the declared model,
-          and it is owner-scoped — an admin token cannot read it.
-        </p>
-        <p style={{ marginTop: 8 }}>
-          This screen shows what is reachable today. A real admin booking ledger needs an
-          admin-scoped route over the platform engine.
-        </p>
-      </Notice>
+      <Card
+        title="Every booking, all businesses"
+        subtitle="One merged list of bookings, booking events and calendar bookings. The same list is under Tracking, All bookings."
+      >
+        <TrackingList path={endpoints.tracking.bookings()} name="bookings" searchPlaceholder="Search all bookings…" emptyTitle="No bookings recorded yet" />
+      </Card>
 
       <div style={{ height: 'var(--space-4)' }} />
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { adminApi } from '../../api/paperclip.js';
 import { Badge, PageHeader } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
-import PaperclipSignIn from './SignIn.jsx';
+import PaperclipGate, { isPaperclipUnavailable } from './PaperclipGate.jsx';
 
 export default function Users() {
   const [rows, setRows] = useState([]);
@@ -30,7 +30,7 @@ export default function Users() {
   return (
     <div className="stack">
       <PageHeader title="Users" description="Everyone who can sign in, newest first (up to 50; search narrows it)." />
-      {error?.isAuthError ? <PaperclipSignIn onDone={load} /> : null}
+      {isPaperclipUnavailable(error) ? <PaperclipGate error={error} onRetry={load} /> : (
       <DataTable
         rows={rows}
         loading={loading}
@@ -48,7 +48,7 @@ export default function Users() {
           },
           { key: 'activeCompanyMembershipCount', header: 'Businesses' },
         ]}
-      />
+      />)}
     </div>
   );
 }

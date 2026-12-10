@@ -208,7 +208,8 @@
     ],
     "engagement-behaviour": [
       "analytics.behaviour",
-      "analytics.behaviourHealth"
+      "analytics.behaviourHealth",
+      "tracking.searchTerms"
     ],
     "gcr-business-profile-slug": [
       "admin.impersonate",
@@ -523,6 +524,46 @@
       "socialPosts.scrape",
       "socialPosts.update"
     ],
+    "tracking-health": [
+      "tracking.summary"
+    ],
+    "tracking-chat": [
+      "tracking.chatConversation",
+      "tracking.chatConversations"
+    ],
+    "tracking-search": [
+      "tracking.searchTerms"
+    ],
+    "tracking-opt-ins": [
+      "tracking.bookingOptIns"
+    ],
+    "tracking-waivers": [
+      "tracking.waivers"
+    ],
+    "tracking-rides": [
+      "tracking.transportationRequests"
+    ],
+    "tracking-groups": [
+      "tracking.touristGroups"
+    ],
+    "tracking-sms": [
+      "tracking.smsLog"
+    ],
+    "tracking-calendar": [
+      "tracking.entityBookings"
+    ],
+    "tracking-artists": [
+      "tracking.artistBookings"
+    ],
+    "tracking-coop": [
+      "tracking.cooperativeContributions"
+    ],
+    "tracking-push": [
+      "tracking.deviceTokens"
+    ],
+    "tracking-bookings": [
+      "tracking.bookings"
+    ],
     "tripswipe-overview": [
       "tourists.list",
       "tripswipe.promoCards",
@@ -709,7 +750,8 @@
       "bookings.dateRange",
       "bookings.rentalBookings",
       "bookings.serviceBookings",
-      "entities.list"
+      "entities.list",
+      "tracking.bookings"
     ],
     "sales-pages": [
       "businesses.invite",

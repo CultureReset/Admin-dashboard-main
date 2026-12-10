@@ -19,6 +19,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import NotFoundState from '../../ui/NotFoundState.jsx';
+import { isNotFoundError } from '../../ui/notFound.js';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -204,6 +206,7 @@ export default function Builder() {
   const stats = detail.data?.stats || {};
 
   if (detail.loading && !detail.data) return <LoadingBlock label="Loading automation…" />;
+  if (isNotFoundError(detail.error)) return <NotFoundState what="automation" backTo="/automations" backLabel="Back to automations" />;
   if (detail.error) return <ErrorState error={detail.error} onRetry={detail.reload} context="automation" />;
   if (!automation || !draft) return <EmptyState title="No such automation" />;
 

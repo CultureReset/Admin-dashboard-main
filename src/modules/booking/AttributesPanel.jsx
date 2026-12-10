@@ -120,10 +120,16 @@ export default function AttributesPanel({ slug }) {
 
   // Open whatever the business already uses; fall back to the suggestion.
   useEffect(() => {
-    if (open || !listing.data) return;
+    if (open) return;
+    if (!listing.data) {
+      // listing failed: still let the editor open on the first capability
+      const first = meta.data?.capabilities?.[0]?.key;
+      if (listing.error && first) setOpen(first);
+      return;
+    }
     const used = listing.data.in_use || [];
     setOpen(used[0] || (listing.data.suggested || [])[0] || 'operations');
-  }, [listing.data, open]);
+  }, [listing.data, listing.error, meta.data, open]);
 
   const capabilities = useMemo(
     () => (Array.isArray(meta.data?.capabilities) ? meta.data.capabilities : []),
@@ -134,17 +140,35 @@ export default function AttributesPanel({ slug }) {
     return <EmptyState icon="📐" title="No business selected" description="Pick a business to edit its listing data." />;
   }
   if ((listing.loading && !listing.data) || (meta.loading && !meta.data)) return <LoadingBlock />;
-  if (listing.error) return <ErrorState error={listing.error} onRetry={listing.reload} />;
   if (meta.error) return <ErrorState error={meta.error} onRetry={meta.reload} />;
-  if (!listing.data || !meta.data) return null;
+  if (!meta.data) return null;
+  // The listing call can fail outright while the editor still works (the API
+  // orders rows by a `sort_order` column some of these tables lack). Show the
+  // editor with no rows rather than a dead error card, and say why.
+  if (!listing.data && !listing.error) return null;
 
-  const data = listing.data;
+  const orderingFailed = Boolean(listing.error);
+  const data = listing.data || { in_use: [], suggested: [], capabilities: {}, lists: {}, children: [] };
   const inUse = new Set(data.in_use || []);
   const suggested = new Set(data.suggested || []);
   const reload = () => listing.reload();
 
   return (
     <>
+      {orderingFailed && (
+        <>
+          <Notice tone="warning" title="This business's existing rows could not be loaded">
+            <p>
+              The API answered “{listing.error.message}”{listing.error.status ? ` (${listing.error.status})` : ''}.
+              {' '}It sorts rows by a <code>sort_order</code> column that some of these tables do not have, so ordering is unavailable and the saved rows were not returned.
+              You can still add rows below; they save normally.
+            </p>
+            <div style={{ marginTop: 8 }}><Button size="sm" onClick={listing.reload}>Try again</Button></div>
+          </Notice>
+          <div style={{ height: 'var(--space-4)' }} />
+        </>
+      )}
+
       <Notice tone="info" title="Live listing tables">
         <p>
           Operating details (<code>entity_operations</code>), bookable resources
@@ -178,6 +202,9 @@ export default function AttributesPanel({ slug }) {
             </button>
           ))}
         </div>
+        <p className="muted" style={{ marginTop: 'var(--space-3)', fontSize: 12 }}>
+          Rows are shown in whatever order the API returns them; ordering by position is not available here.
+        </p>
         <p className="muted" style={{ marginTop: 'var(--space-3)', fontSize: 12 }}>
           ✓ already filled in · &nbsp;·&nbsp; suggested for this kind of business
         </p>

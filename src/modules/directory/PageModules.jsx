@@ -19,18 +19,30 @@ const routes = endpoints.pageModules;
 
 const isUnavailable = (err) => !!err && (err.isMissingEndpoint || err.status === 503);
 
-function Unavailable({ error }) {
+function Unavailable({ error, onRetry }) {
+  // 503 = the route is deployed but its tables are not on the database yet;
+  // 404/405 = the route itself is not deployed.
+  const tablesMissing = error.status === 503;
   return (
-    <Notice tone="warning" title="API route not available yet">
-      <code>{error.path || 'page-modules'}</code> answered {error.status}. The dashboard is wired to the
-      contract in <code>docs/PAGE_MODULES_ADMIN_API.md</code>; nothing can be read or saved until
-      <code> gcr-api-clean</code> serves it.
+    <Notice
+      tone="warning"
+      title={tablesMissing ? 'Page modules are not set up on the database yet' : 'API route not available yet'}
+    >
+      <p>
+        <code>{error.path || 'page-modules'}</code> answered {error.status}
+        {error.message ? `: “${error.message}”` : ''}.{' '}
+        {tablesMissing
+          ? 'The API is running but the page-module tables do not exist there yet, so there is nothing to list or save.'
+          : 'The API does not serve this route yet, so there is nothing to list or save.'}{' '}
+        The dashboard follows the contract in <code>docs/PAGE_MODULES_ADMIN_API.md</code> and starts working once the API side is in place.
+      </p>
+      {onRetry && <div style={{ marginTop: 8 }}><Button size="sm" onClick={onRetry}>Check again</Button></div>}
     </Notice>
   );
 }
 
 function Failure({ error, onRetry }) {
-  return isUnavailable(error) ? <Unavailable error={error} /> : <ErrorState error={error} onRetry={onRetry} />;
+  return isUnavailable(error) ? <Unavailable error={error} onRetry={onRetry} /> : <ErrorState error={error} onRetry={onRetry} />;
 }
 
 const list = (v) => (Array.isArray(v) ? v : []);

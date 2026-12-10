@@ -945,6 +945,24 @@ export const endpoints = {
     type: (key) => `${ADMIN}/page-modules/types/${seg(key)}`,
     entity: (slug) => `${ADMIN}/page-modules/entity/${seg(slug)}`,
   },
+  // routes/admin-tracking.js — read-only lists of what visitors and guests left behind.
+  // All GET, adminRequired, paged: ?limit=&offset=&q=&from=&to= → { rows, total }.
+  tracking: {
+    summary: () => `${ADMIN}/tracking/summary`,
+    chatConversations: () => `${ADMIN}/tracking/chat-conversations`,
+    chatConversation: (id) => `${ADMIN}/tracking/chat-conversations/${seg(id)}`,
+    bookingOptIns: () => `${ADMIN}/tracking/booking-opt-ins`,
+    waivers: () => `${ADMIN}/tracking/waivers`,
+    transportationRequests: () => `${ADMIN}/tracking/transportation-requests`,
+    touristGroups: () => `${ADMIN}/tracking/tourist-groups`,
+    smsLog: () => `${ADMIN}/tracking/sms-log`,
+    entityBookings: () => `${ADMIN}/tracking/entity-bookings`,
+    artistBookings: () => `${ADMIN}/tracking/artist-bookings`,
+    cooperativeContributions: () => `${ADMIN}/tracking/cooperative-contributions`,
+    deviceTokens: () => `${ADMIN}/tracking/device-tokens`,
+    bookings: () => `${ADMIN}/tracking/bookings`,
+    searchTerms: () => `${ADMIN}/tracking/search-terms`,
+  },
   unverified: {
     categoryPageConfig: (category) => `${ADMIN}/gcr/category-page-config/${seg(category)}`,
     entityPages: (slug) => `${ADMIN}/gcr/entity-pages/${seg(slug)}`,

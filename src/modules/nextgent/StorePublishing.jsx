@@ -13,7 +13,7 @@ import { Badge, Button, PageHeader } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { Modal } from '../../ui/Modal.jsx';
 import { useToast } from '../../ui/Toast.jsx';
-import PaperclipSignIn from './SignIn.jsx';
+import PaperclipGate, { isPaperclipUnavailable } from './PaperclipGate.jsx';
 
 const KINDS = [
   ['pack', 'Pack'],
@@ -283,7 +283,7 @@ export default function StorePublishing() {
         description="What you publish here shows in every business's store. A business only gets an item after installing it."
         actions={<Button variant="primary" onClick={() => setCreating(true)}>New item</Button>}
       />
-      {error?.isAuthError ? <PaperclipSignIn onDone={load} /> : null}
+      {isPaperclipUnavailable(error) ? <PaperclipGate error={error} onRetry={load} /> : (
       <DataTable
         rows={rows}
         loading={loading}
@@ -334,7 +334,7 @@ export default function StorePublishing() {
             ),
           },
         ]}
-      />
+      />)}
       <NewItemModal open={creating} onClose={() => setCreating(false)} onSaved={load} />
       <ReleaseModal item={releasing} onClose={() => setReleasing(null)} onSaved={load} />
     </div>

@@ -14,7 +14,7 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
     this.body = body;
-    this.isAuthError = status === 401;
+    this.isAuthError = status === 401 || status === 403;
   }
 }
 

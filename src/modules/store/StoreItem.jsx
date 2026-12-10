@@ -15,6 +15,8 @@
 
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import NotFoundState from '../../ui/NotFoundState.jsx';
+import { isNotFoundError } from '../../ui/notFound.js';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -45,6 +47,7 @@ export default function StoreItem() {
   const [confirm, confirmElement] = useConfirm();
 
   if (notSetUp(detail.error)) return <SetupNotice />;
+  if (isNotFoundError(detail.error)) return <NotFoundState what="store item" backTo="/store" backLabel="Back to the store" />;
   if (detail.error) return <ErrorState error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <LoadingBlock />;
   const { item, versions, plans, deployments } = detail.data;
