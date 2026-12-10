@@ -26,8 +26,8 @@ export default function Seo() {
   const { entity, loading: entityLoading, error: entityError, patch, reload: reloadEntity } =
     useEntityRecord(slug);
 
-  // The list payload carries only a summary of each entity, so "missing
-  // description" here means missing from that summary — enough to triage.
+  // Triage from the list payload. Description counts as missing when empty or
+  // under 50 characters, which is too short to serve as a meta description.
   const audit = useMemo(
     () =>
       entities.map((item) => {
@@ -36,6 +36,9 @@ export default function Seo() {
         if (!item.entity_subtype) gaps.push('subtype');
         if (!item.city) gaps.push('city');
         if (!item.rating) gaps.push('rating');
+        // Becomes the meta description on the public page; without it the
+        // prerender falls back to a generic one-line sentence.
+        if (!item.description || String(item.description).trim().length < 50) gaps.push('description');
         return { ...item, __gaps: gaps, __gapCount: gaps.length };
       }),
     [entities],

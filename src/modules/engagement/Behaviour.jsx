@@ -27,6 +27,55 @@ import { Sparkline, BreakdownBars } from './charts.jsx';
 
 const WINDOWS = [7, 30, 90, 365];
 
+
+/** Where visitors come from and how they behave, from the full page-event log. */
+function TrafficPanel({ traffic }) {
+  if (!traffic) return null;
+  if (traffic.error) {
+    return <Notice tone="warning" title="Traffic detail unavailable">{traffic.error}</Notice>;
+  }
+  const fmtDwell = traffic.avg_dwell_seconds == null ? '—' : `${traffic.avg_dwell_seconds}s`;
+  return (
+    <>
+      <div className="an__stats">
+        <Stat label="Page events" value={traffic.events} hint="every page, bots excluded going forward" />
+        <Stat label="Sessions" value={traffic.sessions} />
+        <Stat label="Visitors" value={traffic.visitors} />
+        <Stat label="Pages / session" value={traffic.pages_per_session ?? '—'} />
+        <Stat label="Avg time on page" value={fmtDwell} hint={`${traffic.dwell_recorded} measured`} />
+        <Stat label="Direct / untagged" value={traffic.direct_share == null ? '—' : `${traffic.direct_share}%`} hint="no referrer, no UTM" />
+      </div>
+      <div style={{ height: 'var(--space-4)' }} />
+      <Card title="Page events per day" subtitle="all pages, not just business profiles">
+        {traffic.events_by_day?.length
+          ? <Sparkline points={traffic.events_by_day.map((p) => ({ label: p.date, value: p.views }))} />
+          : <EmptyState title="No page events in this window" />}
+      </Card>
+      <div style={{ height: 'var(--space-4)' }} />
+      <div className="an__grid">
+        <Card title="Top pages">
+          {traffic.top_pages?.length ? <BreakdownBars items={traffic.top_pages} limit={12} /> : <EmptyState title="None" />}
+        </Card>
+        <Card title="Referrers">
+          {traffic.referrers?.length ? <BreakdownBars items={traffic.referrers} /> : <EmptyState title="No referrers recorded" description="Most visits arrive with none: links from texts, QR codes and apps." />}
+        </Card>
+        <Card title="Campaigns (UTM source)">
+          {traffic.campaigns?.length ? <BreakdownBars items={traffic.campaigns} /> : <EmptyState title="No tagged campaigns" description="Add ?utm_source= to links you share and they appear here." />}
+        </Card>
+        <Card title="Devices">
+          {traffic.devices?.length ? <BreakdownBars items={traffic.devices} /> : <EmptyState title="None" />}
+        </Card>
+        <Card title="Browsers">
+          {traffic.browsers?.length ? <BreakdownBars items={traffic.browsers} /> : <EmptyState title="None" />}
+        </Card>
+        <Card title="Operating systems">
+          {traffic.os?.length ? <BreakdownBars items={traffic.os} /> : <EmptyState title="None" />}
+        </Card>
+      </div>
+    </>
+  );
+}
+
 export default function Behaviour() {
   const [days, setDays] = useState(30);
 
@@ -129,6 +178,10 @@ export default function Behaviour() {
 
           <div style={{ height: 'var(--space-4)' }} />
 
+          <TrafficPanel traffic={d.traffic} />
+
+          <div style={{ height: 'var(--space-4)' }} />
+
           <Card title="Most viewed businesses" subtitle="click a name to open its profile">
             <DataTable
               columns={topColumns}
@@ -154,9 +207,14 @@ export default function Behaviour() {
                   {health.data.sources.map((s) => (
                     <li key={s.table}>
                       <code>{s.table}</code>
-                      <Badge tone={s.rows > 0 ? 'success' : 'warning'}>
+                      <Badge tone={s.error || !s.rows ? 'warning' : s.age_days > 7 ? 'danger' : 'success'}>
                         {s.error ? 'error' : `${s.rows} rows`}
                       </Badge>
+                      {s.latest && (
+                        <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>
+                          {s.age_days > 7 ? `stalled — last row ${s.age_days} days ago` : `latest ${String(s.latest).slice(0, 10)}`}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
