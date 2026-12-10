@@ -167,6 +167,12 @@ export const endpoints = {
     get: (slug) => `${ADMIN}/gcr/profile/${seg(slug)}`,
     schema: () => `${ADMIN}/gcr/profile-schema`,
     /**
+     * One section's rows (GET). The list call is made with `rows: 0` for
+     * counts only; a section's rows are read here when it is opened. The API
+     * validates `table` against the live schema and filters on the slug.
+     */
+    section: (slug, table) => `${ADMIN}/gcr/profile/${seg(slug)}/${seg(table)}`,
+    /**
      * Writes are pinned to the slug in the path, never to anything in the
      * body, and the API checks the table against the live schema before
      * touching it — so a row belonging to another business cannot be reached.

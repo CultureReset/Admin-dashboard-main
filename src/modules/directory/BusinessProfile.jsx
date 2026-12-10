@@ -27,7 +27,7 @@
  * GET /api/admin/gcr/profile/:slug
  */
 
-import { useMemo, useState, useEffect, useCallback } from 'react';
+import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
@@ -561,7 +561,8 @@ export default function BusinessProfile() {
   /* the profile itself */
   const profile = useAsync(
     async () => (slugParam ? api.get(endpoints.businessProfile.get(slugParam), {
-      query: showEmpty ? { include_empty: 'true' } : undefined,
+      // Counts only — a section's rows load when it is opened.
+      query: showEmpty ? { rows: 0, include_empty: 'true' } : { rows: 0 },
     }) : null),
     [slugParam, showEmpty],
     { initialData: null },
@@ -572,7 +573,7 @@ export default function BusinessProfile() {
      does not reshuffle what is on screen. */
   const catalogue = useAsync(
     async () => (slugParam
-      ? api.get(endpoints.businessProfile.get(slugParam), { query: { include_empty: 'true' } })
+      ? api.get(endpoints.businessProfile.get(slugParam), { query: { rows: 0, include_empty: 'true' } })
       : null),
     [slugParam],
     { initialData: null },
@@ -625,7 +626,43 @@ export default function BusinessProfile() {
   }, [sections, active]);
 
   const showingAnalytics = active === ANALYTICS_KEY;
-  const current = showingAnalytics ? null : (sections.find((s) => s.table === active) || sections[0] || null);
+  const currentBase = showingAnalytics ? null : (sections.find((s) => s.table === active) || sections[0] || null);
+  const currentTable = currentBase?.table;
+  const currentState = currentTable ? rowCache[currentTable] : null;
+  const current = currentBase && {
+    ...currentBase,
+    rows: currentState?.data?.rows || [],
+    columns: currentState?.data?.columns || currentBase.columns,
+  };
+  const rowsReady = currentState?.status === 'ok';
+
+  useEffect(() => {
+    if (currentTable && currentBase?.count > 0 && !currentBase?.error && !rowCache[currentTable]) {
+      loadSection(currentTable);
+    }
+  }, [currentTable, currentBase, rowCache, loadSection]);
+
+  /* Rows per section, fetched on open and cached: { [table]: { status, data, error } } */
+  const [rowCache, setRowCache] = useState({});
+  const cacheSlug = useRef(slugParam);
+  const loadSection = useCallback(async (table) => {
+    if (!slugParam) return;
+    const slugAtStart = slugParam;
+    setRowCache((c) => ({ ...c, [table]: { ...c[table], status: 'loading', error: null } }));
+    try {
+      const data = await api.get(endpoints.businessProfile.section(slugAtStart, table));
+      if (cacheSlug.current !== slugAtStart) return;
+      setRowCache((c) => ({ ...c, [table]: { status: 'ok', data, error: null } }));
+    } catch (error) {
+      if (cacheSlug.current !== slugAtStart) return;
+      setRowCache((c) => ({ ...c, [table]: { status: 'error', data: null, error } }));
+    }
+  }, [slugParam]);
+
+  useEffect(() => {
+    cacheSlug.current = slugParam;
+    setRowCache({});
+  }, [slugParam]);
 
   const pick = useCallback((table) => {
     setActive(table);
@@ -646,15 +683,17 @@ export default function BusinessProfile() {
       toast.success(isNew ? 'Row added' : 'Saved');
     }
     setEditing(null);
+    loadSection(section.table);
     profile.run();
-  }, [editing, slugParam, profile, toast]);
+  }, [editing, slugParam, profile, toast, loadSection]);
 
   const deleteRow = useCallback(async (section, row) => {
     if (!row?.id) return;
     await api.del(endpoints.businessProfile.row(slugParam, section.table, row.id));
     toast.success('Deleted');
+    loadSection(section.table);
     profile.run();
-  }, [slugParam, profile, toast]);
+  }, [slugParam, profile, toast, loadSection]);
 
   /* ── no business chosen yet ─────────────────────────────────────────── */
 
@@ -756,12 +795,12 @@ export default function BusinessProfile() {
               {showEmpty ? 'Hide empty' : 'Show what is missing'}
             </Button>
             <OpenOwnerDashboard slug={slugParam} name={entity?.name} />
-            <Button onClick={() => profile.reload()}>Refresh</Button>
+            <Button onClick={() => { setRowCache({}); profile.reload(); }}>Refresh</Button>
           </>
         }
       />
 
-      {profile.loading && <LoadingBlock label="Reading every table for this slug…" />}
+      {profile.loading && <LoadingBlock label="Counting every table for this slug…" />}
       {profile.error && <ErrorState error={profile.error} onRetry={profile.reload} context="business profile" />}
 
       {!profile.loading && !profile.error && profile.data && (
@@ -871,7 +910,7 @@ export default function BusinessProfile() {
                     actions={
                       <>
                         <Badge tone={current.count ? 'success' : 'neutral'}>{current.count} rows</Badge>
-                        <Button onClick={() => setEditing({ section: current, row: null })}>Add</Button>
+                        <Button disabled={current.count > 0 && !rowsReady} onClick={() => setEditing({ section: current, row: null })}>Add</Button>
                       </>
                     }
                   >
@@ -886,7 +925,17 @@ export default function BusinessProfile() {
                         description={`This business has no rows in ${current.table}.`}
                       />
                     )}
-                    {!current.error && current.count > 0 && current.rows.length === 1 && (
+                    {!current.error && current.count > 0 && currentState?.status === 'error' && (
+                      <ErrorState
+                        error={currentState.error}
+                        onRetry={() => loadSection(current.table)}
+                        context={`${current.label || current.table} rows`}
+                      />
+                    )}
+                    {!current.error && current.count > 0 && !rowsReady && currentState?.status !== 'error' && (
+                      <LoadingBlock label={`Loading ${current.label || current.table}…`} />
+                    )}
+                    {!current.error && current.count > 0 && rowsReady && current.rows.length === 1 && (
                       <>
                         <SingleRow section={current} />
                         <div className="bp__rowactions">
@@ -896,7 +945,7 @@ export default function BusinessProfile() {
                         </div>
                       </>
                     )}
-                    {!current.error && current.count > 0 && current.rows.length > 1 && (
+                    {!current.error && current.count > 0 && rowsReady && current.rows.length > 1 && (
                       <DataTable
                         columns={[
                           ...columnsFor(current),
@@ -920,7 +969,7 @@ export default function BusinessProfile() {
                         emptyLabel="No rows"
                       />
                     )}
-                    {current.count > current.rows.length && (
+                    {rowsReady && current.count > current.rows.length && (
                       <p className="bp__truncated">
                         Showing the first {current.rows.length} of {current.count} rows.
                       </p>
