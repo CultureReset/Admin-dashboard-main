@@ -147,7 +147,7 @@ There were 33 commits on `main` since 2026-11-07:
   - `HANDOFF.md` says all files in `gcr-api-clean/sql/` are marked DO NOT RUN.
   - Trust `HANDOFF.md`.
 - **Partial screens.** 9 sections are `partial`, meaning they depend on routes gcr-api-clean may not serve. `DEPLOY.md` says SMS/Messaging is not mounted in the API.
-- **Private host in config.** `vercel.json` rewrites `/node/*` to a Tailscale (`*.ts.net`) hostname of a personal machine on port 10000. The public site depends on that machine being up, and the rewrite exposes the hostname. See `vercel.json`.
+- **Private host in config.** `vercel.json` rewrites `/node/*` to a Tailscale (`*.ts.net`) hostname of a personal machine on port 10000. The public site depends on that machine being up, and the rewrite exposes the hostname. See `vercel.json`. Behaviour (deliberately left unchanged): any request to `/node`, `/node/` or `/node/<path>` on the deployed site is proxied to `https://steve-ms-7c02.tail1af4f2.ts.net:10000/<path>`; the SPA fallback excludes `node/` so it is not swallowed by `index.html`. Nothing under `src/` references `/node` (grepped); it is used only by direct URL. Tailscale hostnames resolve only on the tailnet, so Vercel's edge probably cannot reach it unless that port is exposed via Funnel. Unverified. Owner to confirm before removal.
 - **Stale references.**
   - A comment in `api/paperclip.js` mentions `api/jarvis/chat.js`, which does not exist in this repo.
   - `docs/DEPLOY.md` and `HANDOFF.md` still point at the old `claude/cybercheck-modular-react-dashboard-7on41c` branch.

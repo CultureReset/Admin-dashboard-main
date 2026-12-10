@@ -172,7 +172,7 @@ export default function Integrations() {
                     </Badge>
                   ),
                 },
-                columns.text('fh_shortname', 'Account'),
+                columns.text('account', 'Account'),
                 columns.dateTime('updated_at', 'Updated'),
               ]}
               rows={connected}
