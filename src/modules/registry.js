@@ -826,6 +826,15 @@ const definitions = [
     description: 'Moderate guest-submitted photos before they go live.',
     load: () => import('./tripswipe/CommunityPhotos.jsx'),
   },
+  {
+    id: 'moderation-reports',
+    label: 'Moderation',
+    icon: '🚩',
+    group: 'tripswipe',
+    path: '/tripswipe/moderation',
+    description: 'Review user reports of reviews, photos and artist requests; action or dismiss them.',
+    load: () => import('./tripswipe/Moderation.jsx'),
+  },
 
   // -------------------------------------------------------- automations --
   // Build a trigger + steps once, publish a version, push it to every

@@ -5,23 +5,11 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/node",
-      "destination": "https://steve-ms-7c02.tail1af4f2.ts.net:10000/"
-    },
-    {
-      "source": "/node/",
-      "destination": "https://steve-ms-7c02.tail1af4f2.ts.net:10000/"
-    },
-    {
-      "source": "/node/:path*",
-      "destination": "https://steve-ms-7c02.tail1af4f2.ts.net:10000/:path*"
-    },
-    {
       "source": "/api/paperclip/:path*",
       "destination": "/api/paperclip?__pc=:path*"
     },
     {
-      "source": "/((?!assets/|api/|node/).*)",
+      "source": "/((?!assets/|api/).*)",
       "destination": "/index.html"
     }
   ],

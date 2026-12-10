@@ -656,6 +656,12 @@ export const endpoints = {
     today: () => '/api/update/today',
   },
 
+  /** Content-report moderation queue (App Store guideline 1.2). */
+  moderation: {
+    reports: () => `${ADMIN}/moderation/reports`,
+    report: (id) => `${ADMIN}/moderation/reports/${seg(id)}`,
+  },
+
   photos: {
     repairStatus: () => `${ADMIN}/repair-photos/status`,
     repair: () => `${ADMIN}/repair-photos`,

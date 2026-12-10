@@ -600,6 +600,10 @@
       "photos.community",
       "photos.communityItem"
     ],
+    "moderation-reports": [
+      "moderation.report",
+      "moderation.reports"
+    ],
     "automations": [
       "automations.create",
       "automations.list"
