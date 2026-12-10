@@ -8,7 +8,7 @@ export const config = { runtime: 'edge' }
 const FORWARD_HEADERS = ['accept', 'accept-language', 'content-type', 'user-agent']
 const DEFAULT_VERIFY = 'https://gcr-api-clean.vercel.app/api/admin/gcr/claims?limit=1'
 
-// Same admin check as api/jarvis/chat.js: the dashboard Bearer token must be
+// Admin check: the dashboard Bearer token must be
 // accepted by gcr-api-clean's admin-only endpoint.
 async function isAdmin(authorization) {
   if (!authorization?.startsWith('Bearer ')) return false

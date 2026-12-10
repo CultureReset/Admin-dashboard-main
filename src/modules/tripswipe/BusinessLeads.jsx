@@ -46,8 +46,6 @@ export default function BusinessLeads() {
         searchPlaceholder="Search leads…"
         columns={[
           columns.primary('business_name', 'Business', 'entity_slug'),
-          columns.number('swipe_count', 'Swipes'),
-          columns.number('save_count', 'Saves'),
           columns.status('status', 'Status', {
             new: 'info',
             contacted: 'warning',

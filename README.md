@@ -42,7 +42,7 @@ In A NEXT GENT this is the **operator / admin surface** for CyberCheck (the priv
    - strips `set-cookie` from the reply.
 
    `src/api/paperclip.js` is the client (`/companies`, `/admin/users`, `/store/admin/items`, `/store/admin/menu`, and auth `/auth/*`).
-7. **`/node` rewrite.** `vercel.json` also rewrites `/node`, `/node/` and `/node/:path*` to a Tailscale hostname on port 10000. That is a machine on the owner's tailnet.
+7. **No `/node` rewrite.** The former rewrite of `/node/*` to a personal Tailscale host was removed from `vercel.json`.
 
 ## What's inside
 
@@ -147,7 +147,7 @@ There were 33 commits on `main` since 2026-11-07:
   - `HANDOFF.md` says all files in `gcr-api-clean/sql/` are marked DO NOT RUN.
   - Trust `HANDOFF.md`.
 - **Partial screens.** 9 sections are `partial`, meaning they depend on routes gcr-api-clean may not serve. `DEPLOY.md` says SMS/Messaging is not mounted in the API.
-- **Private host in config.** `vercel.json` rewrites `/node/*` to a Tailscale (`*.ts.net`) hostname of a personal machine on port 10000. The public site depends on that machine being up, and the rewrite exposes the hostname. See `vercel.json`.
+- **Private host in config.** Removed: the `/node/*` rewrite to a personal Tailscale host is gone from `vercel.json`.
 - **Stale references.**
   - A comment in `api/paperclip.js` mentions `api/jarvis/chat.js`, which does not exist in this repo.
   - `docs/DEPLOY.md` and `HANDOFF.md` still point at the old `claude/cybercheck-modular-react-dashboard-7on41c` branch.
