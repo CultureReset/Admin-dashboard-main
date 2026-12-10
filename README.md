@@ -117,7 +117,6 @@ Against a local API: `VITE_DEV_API_PROXY=http://localhost:3000 VITE_API_BASE_URL
 - `scripts/test-form-values.mjs` passes.
 - `npm run verify` passes end to end (lint, endpoint audit, section map, build). With `gcr-api-clean` checked out next to this repo, the audit reports 10 known-missing endpoints (declared and surfaced in the UI) and 0 unexpected. The section map covers 106 sections.
 - Not verified: any screen against the live database. The live database has 1 operator login (`platform_admins`) and 1 owner login; sign-in has not been walked end to end in production.
-- Two Vercel projects, `admin-dashboard-main` and `admin-dash`, both exist on the account; check which one serves the operator domain.
 
 ## Last month
 
