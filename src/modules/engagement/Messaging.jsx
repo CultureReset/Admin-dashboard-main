@@ -37,8 +37,52 @@ function mapThread(row) {
   };
 }
 
+function ThreadDetail({ thread, onBack }) {
+  const { data, loading, error, reload } = useAsync(
+    async () => {
+      const payload = await api.get(endpoints.messaging.messages(thread.id));
+      return unwrapList(payload, ['messages']);
+    },
+    [thread.id],
+    { initialData: [] },
+  );
+  const messages = data || [];
+  return (
+    <Card
+      title={thread.customer_name || thread.phone || 'Thread'}
+      subtitle={`${thread.channel} · ${messages.length} message${messages.length === 1 ? '' : 's'}`}
+      actions={<Button onClick={onBack}>Back to threads</Button>}
+    >
+      {loading && <LoadingBlock label="Loading messages…" />}
+      {error && <ErrorState error={error} onRetry={reload} context="messages" />}
+      {!loading && !error && messages.length === 0 && (
+        <EmptyState icon="📨" title="No messages" description="This thread has no business_messages rows." />
+      )}
+      {!loading && !error && messages.length > 0 && (
+        <ul className="sec-editor__items">
+          {messages.map((m, i) => (
+            <li className="sec-editor__item" key={m.id || i}>
+              <div className="sec-editor__itembody">
+                <div className="sec-editor__itemname">
+                  <Badge tone={m.direction === 'inbound' ? 'info' : 'neutral'}>
+                    {m.direction === 'inbound' ? 'Customer' : m.sender_name || 'Business'}
+                  </Badge>
+                  {m.status && <Badge tone="neutral">{m.status}</Badge>}
+                </div>
+                <div className="sec-editor__itemdesc">{m.message_text || m.body || m.subject || ''}</div>
+              </div>
+              <div className="faint mono">{formatDateTime(m.created_at)}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 export default function Messaging() {
   const [slug, setSlug] = useState(null);
+  const [selected, setSelected] = useState(null);
 
   const { data, loading, error, reload } = useAsync(
     async () => {
@@ -63,7 +107,7 @@ export default function Messaging() {
 
       <Notice tone="info" title="Live messaging API">
         <p>
-          Threads load from <code className="mono">GET /api/messaging/conversations/:entity_slug</code>
+          Select a thread to read its messages (<code className="mono">GET /api/messaging/conversations/:id/messages</code>). Threads load from <code className="mono">GET /api/messaging/conversations/:entity_slug</code>
           {' '}on gcr-api-clean (auth required). Outbound SMS blasts still live under{' '}
           <Link to="/tripswipe/sms-blasts">SMS Blasts</Link> and{' '}
           <Link to="/tripswipe/sms-qr">Text Sign-Up QR Codes</Link>.
@@ -73,10 +117,17 @@ export default function Messaging() {
       <div style={{ height: 'var(--space-4)' }} />
 
       <Card title="Business">
-        <EntityPicker value={slug} onChange={setSlug} label="Show threads for" />
+        <EntityPicker value={slug} onChange={(v) => { setSlug(v); setSelected(null); }} label="Show threads for" />
       </Card>
 
-      {slug && (
+      {slug && selected && (
+        <>
+          <div style={{ height: 'var(--space-4)' }} />
+          <ThreadDetail thread={selected} onBack={() => setSelected(null)} />
+        </>
+      )}
+
+      {slug && !selected && (
         <>
           <div style={{ height: 'var(--space-4)' }} />
           <Card title="Threads" subtitle={`${threads.length} conversation${threads.length === 1 ? '' : 's'}`}>
@@ -92,7 +143,12 @@ export default function Messaging() {
             {!loading && !error && threads.length > 0 && (
               <ul className="sec-editor__items">
                 {threads.map((thread, index) => (
-                  <li className="sec-editor__item" key={thread.id || index}>
+                  <li
+                    className="sec-editor__item"
+                    key={thread.id || index}
+                    onClick={() => thread.id && setSelected(thread)}
+                    style={{ cursor: thread.id ? 'pointer' : undefined }}
+                  >
                     <div className="sec-editor__itembody">
                       <div className="sec-editor__itemname">
                         {thread.customer_name || thread.phone || `Thread ${index + 1}`}

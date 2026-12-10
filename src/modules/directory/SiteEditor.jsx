@@ -1,16 +1,15 @@
 /**
  * Site editor — hero and category tiles for the public GCR site.
  *
- * The legacy dashboard used /api/admin/gcr/site-config and
- * /api/admin/gcr/category-cards. Neither route exists in gcr-api-clean, so
- * both panels below report that honestly instead of showing a form that
- * silently fails to save.
- *
- * The third panel does work: page rails are the live mechanism for curating
- * what appears on each public page, so it links there.
+ * The hero reads platform_settings (site_hero). Tiles use
+ * /api/admin/gcr/category-cards, which answers 503 only when the
+ * category_cards table is missing; the warning is shown only then.
+ * Page rails link to the live curation screen.
  */
 
 import { Link } from 'react-router-dom';
+import { api } from '../../api/client.js';
+import { useAsync } from '../../hooks/useAsync.js';
 import { Card, Notice, PageHeader } from '../../ui/primitives.jsx';
 import { ConfigCard } from '../../components/ConfigCard.jsx';
 import { CrudSection } from '../../ui/CrudSection.jsx';
@@ -54,6 +53,15 @@ const cardSchema = [
 ];
 
 export default function SiteEditor() {
+  // The API answers 503 only when the category_cards table is missing
+  // (routes/admin-settings.js missingCategoryCards); show the warning only then.
+  const { error: tilesError } = useAsync(
+    () => api.get(endpoints.categoryCards.list()),
+    [],
+    { initialData: null },
+  );
+  const tilesTableMissing = tilesError?.status === 503;
+
   return (
     <>
       <PageHeader
@@ -63,11 +71,20 @@ export default function SiteEditor() {
 
       <Notice tone="info" title="Backed by the API">
         The hero is a row in <code className="mono">platform_settings</code> under the{' '}
-        <code className="mono">site_hero</code> key. Category tiles need the{' '}
-        <code className="mono">category_cards</code> table (draft migration in gcr-api-clean —
-        not applied until Matt OKs it); until then the tiles list returns 503. For rails and
-        ordering on a public page, use <Link to="/content/rails">Page Rails</Link>.
+        <code className="mono">site_hero</code> key. Category tiles are rows in{' '}
+        <code className="mono">category_cards</code>. For rails and ordering on a public page,
+        use <Link to="/content/rails">Page Rails</Link>.
       </Notice>
+
+      {tilesTableMissing && (
+        <>
+          <div style={{ height: 'var(--space-3)' }} />
+          <Notice tone="warning" title="Category tiles table not set up">
+            The API reports that <code className="mono">category_cards</code> does not exist in
+            this database, so tiles cannot be listed or saved yet.
+          </Notice>
+        </>
+      )}
 
       <div style={{ height: 'var(--space-5)' }} />
 
