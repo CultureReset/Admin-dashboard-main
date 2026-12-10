@@ -46,7 +46,8 @@ export const endpoints = {
   auth: {
     login: () => `${ADMIN}/login`,
     /** Cheap authenticated GET used to prove a token is real and admin-role. */
-    verify: () => `${ADMIN}/gcr/claims?limit=1`,
+    // A light adminRequired route: the old claims probe returned the whole business_claims table on every load.
+    verify: () => `${ADMIN}/provider-status`,
     users: () => `${ADMIN}/users`,
   },
 
