@@ -106,6 +106,9 @@ export default function Businesses() {
           <Button size="sm" onClick={() => navigate(`/directory/entity/${encodeURIComponent(row.slug)}`)}>
             Edit
           </Button>
+          <Button size="sm" onClick={() => navigate(`/platform/business-logins?slug=${encodeURIComponent(row.slug)}`)}>
+            Invite owner
+          </Button>
           <OpenOwnerDashboard slug={row.slug} name={row.name} size="sm" label="View as owner" />
           <Button size="sm" variant="danger" onClick={() => handleDelete(row)}>
             Delete

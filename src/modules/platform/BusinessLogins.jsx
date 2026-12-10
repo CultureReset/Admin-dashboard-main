@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -35,7 +36,9 @@ function statusTone(status) {
 
 export default function BusinessLogins() {
   const toast = useToast();
-  const { selectedSlug, setSelectedSlug, selected } = useEntities();
+  const { selectedSlug, setSelectedSlug, selected, entities } = useEntities();
+  const [params] = useSearchParams();
+  const wanted = params.get('slug');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState('');
@@ -48,18 +51,32 @@ export default function BusinessLogins() {
     { initialData: { invites: [] } },
   );
 
-  // Start from what's on file; the admin can correct it before sending.
+  // Deep link from the Businesses list / editor: ?slug=<business>.
   useEffect(() => {
-    setEmail(selected?.email || '');
-    setPhone(selected?.phone || '');
+    if (wanted && wanted !== selectedSlug) setSelectedSlug(wanted);
+  }, [wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The entity list carries no email or phone, so read them from the detail
+  // route. Start from what's on file; the admin can correct it before sending.
+  const contact = useAsync(
+    async () => (selectedSlug ? api.get(endpoints.entities.detail(selectedSlug)) : null),
+    [selectedSlug],
+    { initialData: null },
+  );
+  useEffect(() => {
+    const e = contact.data?.entity;
+    setEmail(e?.email || '');
+    setPhone(e?.phone || '');
     setResult(null);
-  }, [selected?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [contact.data, selectedSlug]);
+  const name = contact.data?.entity?.name || selected?.name || selectedSlug;
+  const claimed = (invites.data?.invites || []).some((i) => i.status === 'accepted');
 
   const issue = async (channel) => {
     if (!selectedSlug) return;
     const dest = { email: email.trim(), sms: phone.trim() };
     const where = channel === 'email' ? dest.email : channel === 'sms' ? dest.sms : `${dest.email} and ${dest.sms}`;
-    if (channel !== 'none' && !window.confirm(`Send ${selected?.name || selectedSlug}'s dashboard link to ${where}?`)) return;
+    if (channel !== 'none' && !window.confirm(`Send ${name}'s dashboard link to ${where}?`)) return;
     setBusy(channel);
     try {
       const out = await api.post(endpoints.businessInvites.create(), {
@@ -73,7 +90,7 @@ export default function BusinessLogins() {
       const failed = [out.sent?.email, out.sent?.sms].filter((s) => s && !s.ok);
       if (failed.length) toast.error(`Link created, but ${failed.length === 1 ? 'one message' : 'the messages'} did not send.`);
       else toast.success(channel === 'none' ? 'Link created' : 'Link sent', 'Done');
-      coverage.run(); invites.run();
+      coverage.reload().catch(() => {}); invites.reload().catch(() => {});
     } catch (e) {
       if (e.status === 409 && e.body?.already_owned) {
         setResult({ needsForce: true });
@@ -116,12 +133,13 @@ export default function BusinessLogins() {
 
       <Card title="Send a business its dashboard">
         <EntityPicker value={selectedSlug} onChange={(slug) => setSelectedSlug(slug)} />
+        {entities.length === 0 && <p className="muted">The business list has not loaded yet.</p>}
 
         {!selectedSlug ? (
           <EmptyState icon="🔑" title="Choose a business" description="Search for the business you're handing a dashboard to." />
         ) : (
           <>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', margin: '16px 0' }}>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', margin: '16px 0' }}>
               <label>
                 <span className="ui-field__label" style={{ display: 'block', marginBottom: 4 }}>Email</span>
                 <input className="ui-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="owner@business.com" />
@@ -132,9 +150,20 @@ export default function BusinessLogins() {
               </label>
             </div>
 
+            {contact.error && (
+              <Notice tone="warning" title="Could not read this business's email and phone">
+                Type them in below, or create the link and deliver it by hand.
+              </Notice>
+            )}
+            {claimed && !result?.needsForce && (
+              <Notice tone="info" title="An invite for this business has already been accepted">
+                It has an owner login. Issuing another link needs confirmation.
+              </Notice>
+            )}
             {result?.needsForce && (
               <Notice tone="warning" title="This business already has a login">
-                Sending a new link lets someone else in as well. Press a button again to continue.
+                Sending a new link lets someone else in as well. Press a button again to confirm and
+                issue another link anyway.
               </Notice>
             )}
 

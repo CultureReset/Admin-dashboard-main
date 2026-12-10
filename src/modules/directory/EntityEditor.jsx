@@ -72,6 +72,7 @@ export default function EntityEditor() {
             <>
               <Button onClick={reload} disabled={loading}>Refresh</Button>
               <OpenOwnerDashboard slug={slug} name={entity?.name} />
+              <Button onClick={() => navigate(`/platform/business-logins?slug=${encodeURIComponent(slug)}`)}>Invite owner</Button>
               <Button onClick={reindex} loading={reindexing}>Reindex for AI</Button>
               <Button onClick={() => navigate('/directory/businesses')}>All businesses</Button>
             </>
