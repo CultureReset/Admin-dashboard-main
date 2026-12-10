@@ -291,6 +291,17 @@ const definitions = [
     description: 'Businesses that added themselves, waiting to be approved.',
     load: () => import('./platform/Signups.jsx'),
   },
+  {
+    id: 'page-modules',
+    label: 'Page modules',
+    icon: '🧩',
+    group: 'directory',
+    path: '/directory/page-modules',
+    status: 'partial',
+    description:
+      'Catalog of page module types, plus a per-business view to see and force-toggle which modules a business shows.',
+    load: () => import('./directory/PageModules.jsx'),
+  },
 
   // ----------------------------------------------------- booking platform --
   // The universal booking engine: boat rentals, fishing charters, dolphin
