@@ -15,7 +15,7 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 
-const routes = endpoints.unverified.pageModules;
+const routes = endpoints.pageModules;
 
 const isUnavailable = (err) => !!err && (err.isMissingEndpoint || err.status === 503);
 

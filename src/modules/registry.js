@@ -297,7 +297,6 @@ const definitions = [
     icon: '🧩',
     group: 'directory',
     path: '/directory/page-modules',
-    status: 'partial',
     description:
       'Catalog of page module types, plus a per-business view to see and force-toggle which modules a business shows.',
     load: () => import('./directory/PageModules.jsx'),

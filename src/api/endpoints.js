@@ -938,18 +938,13 @@ export const endpoints = {
     list: () => `${ADMIN}/platform-admins`,
     item: (userId) => `${ADMIN}/platform-admins/${seg(userId)}`,
   },
+  // routes/admin-page-modules.js — page module catalog and per-business overrides (docs/PAGE_MODULES_ADMIN_API.md).
+  pageModules: {
+    types: () => `${ADMIN}/page-modules/types`,
+    type: (key) => `${ADMIN}/page-modules/types/${seg(key)}`,
+    entity: (slug) => `${ADMIN}/page-modules/entity/${seg(slug)}`,
+  },
   unverified: {
-    /**
-     * Page modules admin — contract in docs/PAGE_MODULES_ADMIN_API.md. The
-     * routes do not exist in gcr-api-clean yet; the screen shows an "API route
-     * not available yet" state on 404/503. The slug is named explicitly by the
-     * admin (never inferred), per gcr-api-clean's slug rule.
-     */
-    pageModules: {
-      types: () => `${ADMIN}/page-modules/types`,
-      type: (key) => `${ADMIN}/page-modules/types/${seg(key)}`,
-      entity: (slug) => `${ADMIN}/page-modules/entity/${seg(slug)}`,
-    },
     categoryPageConfig: (category) => `${ADMIN}/gcr/category-page-config/${seg(category)}`,
     entityPages: (slug) => `${ADMIN}/gcr/entity-pages/${seg(slug)}`,
     pageAssignments: (slug) => `${ADMIN}/gcr/page-assignments/${seg(slug)}`,

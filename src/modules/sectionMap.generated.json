@@ -242,9 +242,7 @@
       "signups.list",
       "signups.update"
     ],
-    "page-modules": [
-      "unverified.pageModules"
-    ],
+    "page-modules": [],
     "booking-overview": [
       "bookingPlatform.integrations",
       "bookingPlatform.summary",
