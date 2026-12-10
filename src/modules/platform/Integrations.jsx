@@ -30,7 +30,7 @@ const INTEGRATIONS = [
   // Probe ai-config, not /api/ai-provider — the latter is POST /call only, so
   // a GET would report "not mounted" for a router that is in fact mounted.
   { id: 'ai', name: 'AI providers', purpose: 'Model routing', probe: '/api/admin/ai-config' },
-  { id: 'analytics', name: 'Analytics', purpose: 'Pageview and event tracking', probe: '/api/analytics/stats' },
+  { id: 'analytics', name: 'Analytics', purpose: 'Pageview and event tracking', probe: '/api/admin/gcr/analytics' },
   { id: 'qr', name: 'QR codes', purpose: 'Scan tracking and redirects', probe: '/api/qr/stats/summary' },
   { id: 'platform', name: 'Booking engine', purpose: 'Universal booking records', probe: '/api/admin/platform/summary' },
   { id: 'composio', name: 'Composio', purpose: 'Third-party account connections', probe: '/api/admin/connections/status' },

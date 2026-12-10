@@ -89,7 +89,7 @@ export default function MenuBuilder() {
               error={error}
               reload={reload}
               sectionCreatePath={endpoints.drinks.sections}
-              sectionItemPath={endpoints.menu.section}
+              sectionItemPath={endpoints.drinks.section}
               itemCreatePath={endpoints.drinks.items}
               itemItemPath={endpoints.drinks.item}
               itemSchema={drinkItemSchema}
@@ -107,7 +107,7 @@ export default function MenuBuilder() {
               error={error}
               reload={reload}
               sectionCreatePath={endpoints.happyHour.sections}
-              sectionItemPath={endpoints.menu.section}
+              sectionItemPath={endpoints.happyHour.section}
               itemCreatePath={endpoints.happyHour.items}
               itemItemPath={endpoints.happyHour.item}
               itemSchema={happyHourItemSchema}

@@ -107,7 +107,7 @@ export default function TextTheDashboard() {
       <Card title="Try a question" subtitle="the same answering the SMS webhook uses — no phone needed">
         <div className="bp__chips">
           {EXAMPLES.map((e) => (
-            <button type="button" key={e} className="bp__chip" onClick={() => { setQuestion(e); ask(e); }}>
+            <button type="button" key={e} className="bp__chip" onClick={() => setQuestion(e)}>
               {e}
             </button>
           ))}

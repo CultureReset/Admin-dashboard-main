@@ -38,8 +38,15 @@ function pathFor(key) {
   }
 }
 
-/** An endpoint is probeable only if it needs no real id to answer. */
-const isProbeable = (path) => path && !path.includes(':');
+/**
+ * An endpoint is probeable only if a plain GET can answer it: no placeholder id
+ * (raw ':' or the encoded '%3A' that seg() produces), and an endpoint key that
+ * names a read (list/get/stats…), since the map does not record methods and a
+ * GET on a POST-only route reads as "not deployed".
+ */
+const READ_KEY = /\.(list|get|all|stats|summary|status|config|overview|index|search|counts?|health|options|settings|feed|current|me|verify)$/i;
+const isProbeable = (path, key) =>
+  !!path && !/:|%3A/i.test(path) && READ_KEY.test(String(key || ''));
 
 export default function Sections() {
   const toast = useToast();
@@ -97,7 +104,7 @@ export default function Sections() {
     const seen = new Map();
     for (const row of rows) {
       for (const call of row.calls) {
-        if (isProbeable(call.path) && !seen.has(call.path)) seen.set(call.path, call.key);
+        if (isProbeable(call.path, call.key) && !seen.has(call.path)) seen.set(call.path, call.key);
       }
     }
     return [...seen.keys()];
@@ -249,7 +256,7 @@ export default function Sections() {
                                     {probe.state}
                                     {probe.note ? ` · ${probe.note}` : ''}
                                   </Badge>
-                                ) : isProbeable(call.path) ? (
+                                ) : isProbeable(call.path, call.key) ? (
                                   <Badge>not checked</Badge>
                                 ) : (
                                   <Badge tone="info">needs an id</Badge>

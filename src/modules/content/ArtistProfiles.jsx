@@ -85,7 +85,7 @@ export default function ArtistProfiles() {
             <option value="">— choose an artist —</option>
             {artists.map((item) => (
               <option key={item.slug} value={item.slug}>
-                {item.name}
+                {item.name || item.artist_name || item.slug}
                 {item.genre ? ` · ${item.genre}` : ''}
               </option>
             ))}
@@ -101,7 +101,7 @@ export default function ArtistProfiles() {
             <Stat label="Tips" value={formatMoney(totalTips) || '$0.00'} tone="success" />
           </div>
 
-          <Card title={artist ? `${artist.name} — queue` : 'Queue'}>
+          <Card title={artist ? `${artist.name || artist.artist_name || artist.slug} — queue` : 'Queue'}>
             {queueQuery.error && <ErrorState error={queueQuery.error} onRetry={queueQuery.reload} />}
             {queueQuery.loading && <LoadingBlock />}
             {!queueQuery.loading && !queueQuery.error && queue.length === 0 && (

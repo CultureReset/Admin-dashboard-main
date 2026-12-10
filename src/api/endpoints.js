@@ -105,12 +105,14 @@ export const endpoints = {
     sections: (slug) => `${ADMIN}/gcr/entities/${seg(slug)}/drink-sections`,
     items: (slug) => `${ADMIN}/gcr/entities/${seg(slug)}/drink-items`,
     item: (id) => `${ADMIN}/gcr/drink-items/${seg(id)}`,
+    section: (id) => `${ADMIN}/gcr/drink-sections/${seg(id)}`,
   },
 
   happyHour: {
     sections: (slug) => `${ADMIN}/gcr/entities/${seg(slug)}/hh-sections`,
     items: (slug) => `${ADMIN}/gcr/entities/${seg(slug)}/hh-items`,
     item: (id) => `${ADMIN}/gcr/hh-items/${seg(id)}`,
+    section: (id) => `${ADMIN}/gcr/hh-sections/${seg(id)}`,
   },
 
   // ------------------------------------------------------------ content ---
