@@ -1,0 +1,7 @@
+.admin-add-form { display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; }
+.admin-add-form__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; font-size: 13px; }
+.admin-add-form .ui-btn { min-height: 44px; }
+.admin-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th, .admin-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border, #e5e7eb); white-space: nowrap; }
+@media (max-width: 640px) { .admin-table .ui-btn { min-height: 44px; } }

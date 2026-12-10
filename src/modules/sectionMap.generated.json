@@ -713,9 +713,13 @@
       "tourists.list"
     ],
     "users": [
+      "auth.login",
       "auth.users",
+      "auth.verify",
       "businessInvites.coverage",
-      "claims.list"
+      "claims.list",
+      "platformAdmins.item",
+      "platformAdmins.list"
     ],
     "data": [
       "adminData.create",

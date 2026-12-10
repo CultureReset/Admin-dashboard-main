@@ -919,6 +919,11 @@ export const endpoints = {
   // ------------------------------------ paths with no route in the API ---
   // Wired as the legacy dashboard calls them. Modules using these render an
   // "endpoint unavailable" notice rather than pretending the save worked.
+  // routes/admin-platform-admins.js — who may act as any business in the owner dashboard.
+  platformAdmins: {
+    list: () => `${ADMIN}/platform-admins`,
+    item: (userId) => `${ADMIN}/platform-admins/${seg(userId)}`,
+  },
   unverified: {
     categoryPageConfig: (category) => `${ADMIN}/gcr/category-page-config/${seg(category)}`,
     entityPages: (slug) => `${ADMIN}/gcr/entity-pages/${seg(slug)}`,

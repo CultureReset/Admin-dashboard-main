@@ -8,8 +8,9 @@
  *     lists those, so the only live figures are the coverage counts from
  *     GET /api/admin/business-invites/coverage and each business's invite
  *     history on the Business logins screen.
- *  2. Platform admins. A row in `platform_admins` (Supabase Auth user id). The
- *     API only reads it to authorise; there is no list/add/remove route.
+ *  2. Platform admins. A row in `platform_admins` (Supabase Auth user id),
+ *     managed through GET/POST/DELETE /api/admin/platform-admins. Where the API
+ *     does not serve that route yet the tab says so instead of erroring.
  *  3. The legacy `users` table, served by GET /api/admin/users. It predates
  *     Supabase Auth and does not contain owners or admins, so it is shown last
  *     and labelled for what it is.
@@ -17,14 +18,18 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { TabBar } from '../../ui/Tabs.jsx';
 import { ListSection } from '../../ui/CrudSection.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { usersResource } from '../../api/resources.js';
-import { columns } from '../../lib/fields.jsx';
+import { columns, formatDateTime } from '../../lib/fields.jsx';
+import { useAuth } from '../../auth/AuthContext.jsx';
+import { useToast } from '../../ui/Toast.jsx';
+import { useConfirm } from '../../ui/Modal.jsx';
+import './Users.css';
 
 const TABS = [
   { id: 'owners', label: 'Owner logins' },
@@ -96,18 +101,171 @@ function Owners() {
 }
 
 function Admins() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [confirm, confirmElement] = useConfirm();
+  const list = useAsync(
+    async () => unwrapList(await api.get(endpoints.platformAdmins.list()), ['admins']),
+    [],
+    { initialData: [] },
+  );
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(null);
+
+  const admins = list.data || [];
+  const unavailable = list.error?.isMissingEndpoint;
+  const myEmail = (user?.email || '').toLowerCase();
+  const myId = user?.id || user?.user_id || user?.sub || null;
+  const isMe = (a) =>
+    (myId && a.user_id === myId) || (myEmail && (a.email || '').toLowerCase() === myEmail);
+
+  async function add(e) {
+    e.preventDefault();
+    const clean = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      toast.error('Enter a valid email address.');
+      return;
+    }
+    const ok = await confirm({
+      title: 'Grant platform admin?',
+      message: `${clean} will be able to see every business and use every admin route. Only add people you trust.`,
+      confirmLabel: 'Make admin',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    setAdding(true);
+    try {
+      await api.post(endpoints.platformAdmins.list(), { email: clean, note: note.trim() || undefined });
+      toast.success(`${clean} is now a platform admin.`);
+      setEmail('');
+      setNote('');
+      list.reload();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function remove(a) {
+    if (isMe(a)) {
+      toast.error('You cannot remove your own admin access. Ask another admin to do it.');
+      return;
+    }
+    const ok = await confirm({
+      title: 'Remove platform admin?',
+      message: `${a.email || a.user_id} will lose all admin access immediately.`,
+      confirmLabel: 'Remove admin',
+    });
+    if (!ok) return;
+    setRemoving(a.user_id);
+    try {
+      await api.del(endpoints.platformAdmins.item(a.user_id));
+      toast.success('Admin removed.');
+      list.reload();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setRemoving(null);
+    }
+  }
+
+  if (unavailable) {
+    return (
+      <Card title="Platform admins">
+        <EmptyState
+          icon="🛡️"
+          title="Admin management is not deployed yet"
+          description="The API has no /api/admin/platform-admins route on this deployment, so admins cannot be listed or changed here. Admin rights are a row in platform_admins until it ships."
+        />
+        <p className="muted" style={{ marginTop: 'var(--space-3)', fontSize: 12.5 }}>
+          Needed from the API: <code>GET/POST /api/admin/platform-admins</code> and{' '}
+          <code>DELETE /api/admin/platform-admins/:user_id</code>, gated by an existing platform admin and audited.
+        </p>
+      </Card>
+    );
+  }
+
   return (
-    <Card title="Platform admins">
-      <EmptyState
-        icon="🛡️"
-        title="Managed in the database, not here"
-        description="Admin rights are a row in platform_admins (a Supabase Auth user id). The API reads that table to authorise 'view as owner' and a few admin routes, but has no route to list, add or remove admins, so this screen cannot show or change them."
-      />
-      <p className="muted" style={{ marginTop: 'var(--space-3)', fontSize: 12.5 }}>
-        Needed from the API: <code>GET/POST/DELETE /api/admin/platform-admins</code>, gated by an existing
-        platform admin and audited.
-      </p>
-    </Card>
+    <>
+      {confirmElement}
+      <Card title="Add a platform admin" subtitle="The person must already have a Supabase Auth account.">
+        <form onSubmit={add} className="admin-add-form">
+          <label className="admin-add-form__field">
+            <span>Email</span>
+            <input
+              className="ui-input"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="person@example.com"
+              autoComplete="off"
+              required
+            />
+          </label>
+          <label className="admin-add-form__field">
+            <span>Note (optional)</span>
+            <input
+              className="ui-input"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Why they have access"
+            />
+          </label>
+          <Button type="submit" variant="primary" loading={adding} disabled={!email.trim()}>
+            Add admin
+          </Button>
+        </form>
+      </Card>
+      <div style={{ height: 'var(--space-4)' }} />
+      <Card title="Platform admins" subtitle={list.loading ? undefined : `${admins.length} total`}>
+        {list.loading && !admins.length && <LoadingBlock />}
+        {list.error && <ErrorState error={list.error} onRetry={list.reload} context="platform admins" />}
+        {!list.loading && !list.error && admins.length === 0 && (
+          <EmptyState icon="🛡️" title="No platform admins returned" description="That would lock everyone out, so check the API response." />
+        )}
+        {admins.length > 0 && (
+          <div className="admin-table-scroll">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th>Note</th>
+                  <th>Added</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {admins.map((a) => (
+                  <tr key={a.user_id}>
+                    <td>
+                      {a.email || <span className="faint">{a.user_id}</span>}{' '}
+                      {isMe(a) && <Badge tone="primary">you</Badge>}
+                    </td>
+                    <td>{a.note || <span className="faint">—</span>}</td>
+                    <td>{formatDateTime(a.created_at) || <span className="faint">—</span>}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        loading={removing === a.user_id}
+                        disabled={isMe(a)}
+                        title={isMe(a) ? 'You cannot remove yourself' : undefined}
+                        onClick={() => remove(a)}
+                      >
+                        Remove
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
   );
 }
 
