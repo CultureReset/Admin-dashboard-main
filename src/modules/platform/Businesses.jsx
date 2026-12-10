@@ -9,6 +9,7 @@
  */
 
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, Stat } from '../../ui/primitives.jsx';
 import { DataTable } from '../../ui/DataTable.jsx';
 import { SchemaForm } from '../../ui/SchemaForm.jsx';
@@ -88,6 +89,16 @@ export default function PlatformBusinesses() {
         description="CyberCheck accounts, and who owns which GCR listing."
         actions={<Button onClick={reload} disabled={loading}>Refresh</Button>}
       />
+
+      <Notice tone="info" title="Two different lists of businesses">
+        <p>
+          &quot;Accounts&quot; below is the legacy <code>businesses</code> table. The directory (every listing,
+          with search) is <Link to="/directory/businesses">Directory → Businesses</Link>, and the supported way to hand
+          a listing an owner login is <Link to="/platform/business-logins">Business logins</Link>, which also shows
+          invite history. This screen&apos;s invite does not retire older pending links.
+        </p>
+      </Notice>
+      <div style={{ height: 'var(--space-4)' }} />
 
       <div className="grid-auto" style={{ marginBottom: 'var(--space-5)' }}>
         <Stat label="Accounts" value={businesses.length} tone="primary" />
@@ -256,7 +267,7 @@ function OwnerList({ slug }) {
   };
 
   const removeLink = async (link) => {
-    const email = link.user_email || link.email;
+    const email = link.user_email || link.user?.email || link.email;
     const ok = await confirm({
       title: 'Remove access',
       message: `Remove ${email}'s access to ${slug}?`,
@@ -278,6 +289,13 @@ function OwnerList({ slug }) {
     <div className="stack">
       {loading && <LoadingBlock />}
       {error && <ErrorState error={error} onRetry={reload} />}
+      {error && (
+        <Notice tone="warning" title="Owner lookup is not working on the API">
+          GET /api/admin/link-user embeds a <code>users</code> relationship from <code>entity_owners.user_id</code> that
+          does not exist (owners are Supabase Auth users), so it fails for every business. Linking and unlinking
+          are unaffected.
+        </Notice>
+      )}
 
       {!loading && !error && links.length === 0 && (
         <EmptyState icon="🔑" title="No linked users" description="Nobody controls this listing yet." />
@@ -289,7 +307,7 @@ function OwnerList({ slug }) {
             <li className="sec-editor__item" key={link.id || link.user_email || index}>
               <div className="sec-editor__itembody">
                 <div className="sec-editor__itemname">
-                  {link.user_email || link.email}
+                  {link.user_email || link.user?.email || link.email || link.user_id}
                   {link.role && <Badge tone="info">{link.role}</Badge>}
                 </div>
               </div>

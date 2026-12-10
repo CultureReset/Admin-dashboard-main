@@ -30,7 +30,7 @@ So the following are true, and are also the *limit* of what is known:
 
 None of that establishes that a single screen works against production.
 
-## Sections that are known to be built on wrong assumptions
+## Sections that were built on wrong assumptions (rebuilt 2026-12-10, see README Gaps)
 
 **Listing Data** (`src/modules/booking/AttributesPanel.jsx`, the Attributes tab)
 and **Find a Match** (`src/modules/booking/Match.jsx`) are driven by

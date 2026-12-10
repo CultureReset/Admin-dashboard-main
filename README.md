@@ -141,7 +141,7 @@ There were 33 commits on `main` since 2026-11-07:
 ## Gaps and risks
 
 - **Not verified against production.** `HANDOFF.md` states that every verification was against a stub, a fake query builder, or the wrong Supabase project. Rendering a screen proves nothing about whether it works.
-- **Known-wrong sections.** Listing Data (`src/modules/booking/AttributesPanel.jsx`) and Find a Match (`src/modules/booking/Match.jsx`) expect tables (`units`, catalog `amenities`/`species`) that the real database does not have in that shape.
+- **Listing Data and Find a Match** were rebuilt (2026-12-10) on the live tables `entity_operations`, `bookable_resources`, `vessels`, `entity_amenities` and `fish_species`, per `gcr-api-clean/routes/capabilities.js`. Checked against `information_schema` read-only; not exercised end to end. Open API limits: `GET /api/admin/platform/listing/:slug` orders by a `sort_order` column those tables lack, so existing multi-row data does not load; amenities are read-only; the `/catalog/:name` route has no live tables behind it.
 - **Docs disagree on the SQL.**
   - `docs/DEPLOY.md` says to run six SQL files in gcr-api-clean.
   - `HANDOFF.md` says all files in `gcr-api-clean/sql/` are marked DO NOT RUN.
