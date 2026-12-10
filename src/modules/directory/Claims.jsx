@@ -17,6 +17,8 @@ import { api, unwrapList } from '../../api/client.js';
 import { endpoints } from '../../api/endpoints.js';
 import { columns, fields, CLAIM_STATUSES } from '../../lib/fields.jsx';
 
+// The public claim form stores status 'new'; that is an open (pending) claim.
+const claimStatus = (c) => (!c.status || c.status === 'new' ? 'pending' : c.status);
 const STATUS_TONES = { pending: 'warning', approved: 'success', rejected: 'danger' };
 
 const decisionSchema = [
@@ -41,14 +43,14 @@ export default function Claims() {
   const counts = useMemo(() => {
     const out = { pending: 0, approved: 0, rejected: 0 };
     for (const claim of claims) {
-      const status = claim.status || 'pending';
+      const status = claimStatus(claim);
       if (out[status] !== undefined) out[status] += 1;
     }
     return out;
   }, [claims]);
 
   const rows = useMemo(
-    () => (statusFilter ? claims.filter((c) => (c.status || 'pending') === statusFilter) : claims),
+    () => (statusFilter ? claims.filter((c) => claimStatus(c) === statusFilter) : claims),
     [claims, statusFilter],
   );
 
@@ -93,7 +95,7 @@ export default function Claims() {
               Open
             </Button>
           )}
-          {(row.status || 'pending') === 'pending' && (
+          {claimStatus(row) === 'pending' && (
             <>
               <Button size="sm" variant="success" onClick={() => quickDecide(row, 'approved')}>
                 Approve
